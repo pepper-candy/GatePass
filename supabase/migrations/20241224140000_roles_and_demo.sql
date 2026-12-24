@@ -498,85 +498,9 @@ create policy gate_scans_select on public.gate_scans
     )
   );
 
--- Shared demo parties. Login is via the demo-session Edge Function, not the browser.
-create or replace function public.gp_seed_demo_user(
-  p_id uuid,
-  p_email text,
-  p_name text,
-  p_role public.account_role
-)
-returns void
-language plpgsql
-security definer
-set search_path = public, auth
-as $$
-begin
-  if not exists (select 1 from auth.users where id = p_id) then
-    insert into auth.users (
-      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-      confirmation_token, email_change, email_change_token_new, recovery_token
-    ) values (
-      '00000000-0000-0000-0000-000000000000',
-      p_id,
-      'authenticated',
-      'authenticated',
-      p_email,
-      crypt(gen_random_uuid()::text, gen_salt('bf')),
-      now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      jsonb_build_object('display_name', p_name, 'role', p_role::text, 'is_demo', true),
-      now(),
-      now(),
-      '',
-      '',
-      '',
-      ''
-    );
-  end if;
+-- Shared demo parties are created by the demo-session Edge Function (admin
+-- createUser), not by inserting into auth.users here. Hosted Postgres keeps
+-- pgcrypto in the extensions schema, so gen_salt() is not on the SQL path.
+drop function if exists public.gp_seed_demo_user(uuid, text, text, public.account_role);
 
-  if not exists (select 1 from auth.identities where user_id = p_id and provider = 'email') then
-    insert into auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) values (
-      gen_random_uuid(),
-      p_id,
-      jsonb_build_object('sub', p_id::text, 'email', p_email),
-      'email',
-      p_id::text,
-      now(),
-      now(),
-      now()
-    );
-  end if;
-
-  insert into public.profiles (id, display_name, role, is_demo)
-  values (p_id, p_name, p_role, true)
-  on conflict (id) do update
-    set display_name = excluded.display_name,
-        role = excluded.role,
-        is_demo = true;
-end;
-$$;
-
-select public.gp_seed_demo_user(
-  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
-  'demo-seller@gatepass.demo',
-  'Demo seller',
-  'seller'
-);
-select public.gp_seed_demo_user(
-  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2',
-  'demo-buyer@gatepass.demo',
-  'Demo buyer',
-  'buyer'
-);
-select public.gp_seed_demo_user(
-  'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3',
-  'demo-gate@gatepass.demo',
-  'Demo gate staff',
-  'gate_staff'
-);
-
-revoke all on function public.gp_seed_demo_user(uuid, text, text, public.account_role) from public, anon, authenticated;
 grant execute on function public.gp_require_role(public.account_role) to authenticated;

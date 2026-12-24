@@ -20,7 +20,7 @@ Suggested normal tester emails (choose your own passwords and keep them somewher
 
 Do not put those passwords in client code.
 
-Shared demo parties are seeded by the second migration (`demo-seller@gatepass.demo`, `demo-buyer@gatepass.demo`, `demo-gate@gatepass.demo`). Testers enter them with **Continue as demo**, not email/password.
+Shared demo parties (`demo-seller@gatepass.demo`, `demo-buyer@gatepass.demo`, `demo-gate@gatepass.demo`) are created by the `demo-session` function on first **Continue as demo**, not by adding users in Authentication.
 
 ## Install and run (Windows PowerShell)
 
@@ -55,7 +55,7 @@ On a phone browser on the same network, the 390×844 frame fills the screen. It 
 2. Paste and run `supabase/migrations/20241224120000_init.sql`.
 3. Paste and run `supabase/migrations/20241224140000_roles_and_demo.sql`.
 
-That creates tables, Row Level Security, RPCs, immutable `profiles.role` / `is_demo`, and the three shared demo auth users.
+That creates tables, Row Level Security, RPCs, and immutable `profiles.role` / `is_demo`. The three shared demo users are created on first **Continue as demo**, not by this SQL.
 
 The browser only uses the URL and publishable key. The service role key must never go in frontend code or `.env.local`.
 
