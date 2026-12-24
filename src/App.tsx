@@ -3362,7 +3362,7 @@ function CoverScreen({
       <main className="cover-main">
         <div className="cover-top">
           <TicketMark />
-          <span>VENUE-SIDE · 390 × 844</span>
+          <span>HONG KONG</span>
         </div>
 
         <div className="cover-hero">
@@ -6508,73 +6508,6 @@ function screensFor(role?: AccountRole): Screen[] {
   ];
 }
 
-type LayerTarget = "register" | "resale" | "benefits" | "bind";
-
-const productLayers: Array<{ id: string; title: string; lines: string[]; target: LayerTarget }> = [
-  {
-    id: "01",
-    title: "Venue-Side Proxy",
-    lines: ["External QR unchanged", "Barcode flagged on gate list"],
-    target: "register",
-  },
-  {
-    id: "02",
-    title: "4-Layer Anti-Fraud",
-    lines: ["Face bind · Gate flag", "24h escrow · Seller deposit"],
-    target: "resale",
-  },
-  {
-    id: "03",
-    title: "Fan Club Priority",
-    lines: ["Lv4 before Lv3", "Same level FCFS"],
-    target: "benefits",
-  },
-  {
-    id: "04",
-    title: "Liveness & Backup",
-    lines: ["1 Face = 1 Identity", "One-Seat-One-Entry lock"],
-    target: "bind",
-  },
-];
-
-function AnnotationRail({ onJump }: { onJump: (target: LayerTarget) => void }) {
-  return (
-    <aside className="annotation-rail" aria-label="Product comparison and feature layers">
-      <div className="grey-market-frame">
-        <div className="grey-market-label">GREY MARKET TODAY (NOT OUR PRODUCT)</div>
-        <p>Unverified resale · duplicate QRs · no recourse</p>
-        {[
-          ["Standing GA", "+84%", "HK$1,250"],
-          ["Lower 14 · F", "+117%", "HK$1,260"],
-          ["Floor B · 12", "+168%", "HK$1,820"],
-        ].map(([seat, markup, price]) => (
-          <div className="grey-row" key={seat}>
-            <span>
-              <strong>{seat}</strong>Seller #8A72 · 1 left
-            </span>
-            <b>{markup}</b>
-            <strong>{price}</strong>
-          </div>
-        ))}
-        <small>Illustrative contrast only — no copied brand or interface.</small>
-      </div>
-      <p>PRODUCT LAYERS</p>
-      {productLayers.map((layer) => (
-        <button className="annotation-card" key={layer.id} onClick={() => onJump(layer.target)}>
-          <span>{layer.id}</span>
-          <strong>{layer.title}</strong>
-          <div>
-            {layer.lines.map((line) => (
-              <small key={line}>{line}</small>
-            ))}
-          </div>
-        </button>
-      ))}
-      <p className="annotation-note">Tap a layer to jump to its flow</p>
-    </aside>
-  );
-}
-
 type HandoverContext = {
   pass: WalletPass;
   price: number;
@@ -7031,11 +6964,6 @@ export default function App() {
     setScreen("handover");
   }
 
-  function jumpToLayer(target: LayerTarget) {
-    if (target === "register") openRegister(activeEvent.name, screen);
-    else setScreen(target);
-  }
-
   const selectedPayment =
     livePayments.find((row) => row.ticket_id === selectedWalletPass.id) ??
     livePayments.find((row) => row.id === selectedWalletPass.paymentId) ??
@@ -7069,31 +6997,22 @@ export default function App() {
 
   if (!supabaseConfigured) {
     return (
-      <div className="prototype-canvas">
-        <div className="phone-shell">
-          <MissingConfigScreen />
-        </div>
+      <div className="app-shell">
+        <MissingConfigScreen />
       </div>
     );
   }
 
   if (!authReady) {
     return (
-      <div className="prototype-canvas">
-        <div className="phone-shell">
-          <LoadingBlock label="Starting GatePass…" />
-        </div>
+      <div className="app-shell">
+        <LoadingBlock label="Starting GatePass…" />
       </div>
     );
   }
 
   return (
-    <div className="prototype-canvas">
-      <div className="frame-label">
-        <span>GATEPASS / MOBILE</span>
-        <span>390 × 844</span>
-      </div>
-      <div className="phone-shell">
+    <div className="app-shell">
         {signedIn && !profile ? (
           loadError ? (
             <div className="screen register-screen">
@@ -7676,8 +7595,6 @@ export default function App() {
             onLeave={() => void leaveDemo()}
           />
         )}
-      </div>
-      <AnnotationRail onJump={jumpToLayer} />
     </div>
   );
 }
