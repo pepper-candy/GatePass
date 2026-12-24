@@ -8,6 +8,8 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const MAX_STILL_BYTES = 2 * 1024 * 1024;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
@@ -17,12 +19,16 @@ Deno.serve(async (req) => {
       return json({ error: "Missing review still" }, 400);
     }
 
+    const contentLength = Number(req.headers.get("content-length") ?? 0);
+    if (contentLength > MAX_STILL_BYTES) return json({ error: "This still is too large" }, 413);
+
     const url = Deno.env.get("SUPABASE_URL");
     const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !anon || !service) return json({ error: "Review upload is not configured" }, 500);
 
     const authHeader = req.headers.get("authorization") ?? "";
+    const kioskToken = req.headers.get("x-kiosk-token")?.trim() ?? "";
     const userClient = createClient(url, anon, {
       global: { headers: { Authorization: authHeader } },
       auth: { persistSession: false, autoRefreshToken: false },
@@ -32,13 +38,30 @@ Deno.serve(async (req) => {
 
     const { data: review, error } = await admin
       .from("face_reviews")
-      .select("id, r2_prefix, user_id")
+      .select("id, r2_prefix, user_id, event_id")
       .eq("id", reviewId)
       .maybeSingle();
     if (error || !review) return json({ error: "Review not found" }, 404);
-    if (review.user_id && userData.user?.id && review.user_id !== userData.user.id) {
-      const { data: profile } = await admin.from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
-      if (profile?.role !== "admin") return json({ error: "Not allowed to upload this still" }, 403);
+
+    const userId = userData.user?.id ?? null;
+    if (userId) {
+      if (review.user_id !== userId) {
+        return json({ error: "Not allowed to upload this still" }, 403);
+      }
+    } else if (!kioskToken) {
+      return json({ error: "Sign in or a kiosk link is required" }, 401);
+    }
+
+    if (kioskToken) {
+      const { data: kiosk, error: kioskError } = await admin.rpc("gp_resolve_kiosk", { p_token: kioskToken });
+      if (kioskError || !kiosk) return json({ error: "This kiosk link is not valid" }, 403);
+      const eventId =
+        typeof kiosk === "object" && kiosk && "event_id" in kiosk
+          ? String((kiosk as { event_id: string }).event_id)
+          : "";
+      if (!review.event_id || review.event_id !== eventId) {
+        return json({ error: "This kiosk is for a different event" }, 403);
+      }
     }
 
     const accountId = Deno.env.get("R2_ACCOUNT_ID");
@@ -49,6 +72,9 @@ Deno.serve(async (req) => {
 
     const key = `${review.r2_prefix || `reviews/${reviewId}/`}${slot}.jpg`;
     const body = new Uint8Array(await req.arrayBuffer());
+    if (body.byteLength > MAX_STILL_BYTES) return json({ error: "This still is too large" }, 413);
+    if (body.byteLength < 32) return json({ error: "This still is empty" }, 400);
+
     const r2 = new AwsClient({
       accessKeyId: accessKey,
       secretAccessKey: secret,

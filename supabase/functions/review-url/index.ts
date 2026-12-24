@@ -52,11 +52,10 @@ Deno.serve(async (req) => {
     });
     const signed = new Request(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`, {
       method: "GET",
+      headers: { "X-Amz-Expires": "120" },
     });
     const urlOut = await r2.sign(signed, { aws: { signQuery: true } });
-    const parsed = new URL(urlOut.url);
-    parsed.searchParams.set("X-Amz-Expires", "120");
-    return json({ url: urlOut.url });
+    return json({ url: urlOut.url, expires_in: 120 });
   } catch (caught) {
     return json({ error: caught instanceof Error ? caught.message : "Could not sign this still" }, 500);
   }

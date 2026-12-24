@@ -183,6 +183,15 @@ export function qrPayload(ticketId: string, token: string) {
   return `GP1.${ticketId}.${token}`;
 }
 
+export function ticketIdFromQr(payload: string) {
+  const parts = payload.trim().split(".");
+  if (parts.length < 3 || parts[0] !== "GP1" || !parts[1]) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parts[1])) {
+    return null;
+  }
+  return parts[1];
+}
+
 export function ticketTypeFromCase(ticketCase: 1 | 2 | 3): TicketType {
   if (ticketCase === 1) return "e_ticket";
   if (ticketCase === 2) return "physical_uncollected";

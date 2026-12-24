@@ -23,6 +23,51 @@ async function loadSession() {
   return session;
 }
 
+const LEFT_EYE = { x: 38.2946, y: 51.6963 };
+const RIGHT_EYE = { x: 73.5318, y: 51.5014 };
+
+function sourceSize(source: CanvasImageSource) {
+  if (source instanceof HTMLVideoElement) return { w: source.videoWidth, h: source.videoHeight };
+  if (source instanceof HTMLImageElement) return { w: source.naturalWidth, h: source.naturalHeight };
+  if (source instanceof HTMLCanvasElement) return { w: source.width, h: source.height };
+  if (typeof ImageBitmap !== "undefined" && source instanceof ImageBitmap) {
+    return { w: source.width, h: source.height };
+  }
+  return null;
+}
+
+function alignedCropTo112(
+  source: CanvasImageSource,
+  landmarks: Array<{ x: number; y: number }>,
+) {
+  const size = sourceSize(source);
+  const left = landmarks[33];
+  const right = landmarks[263];
+  if (!size || size.w < 2 || size.h < 2 || !left || !right) return null;
+  const lx = left.x * size.w;
+  const ly = left.y * size.h;
+  const rx = right.x * size.w;
+  const ry = right.y * size.h;
+  const srcDist = Math.hypot(rx - lx, ry - ly);
+  if (srcDist < 4) return null;
+  const dstDist = Math.hypot(RIGHT_EYE.x - LEFT_EYE.x, RIGHT_EYE.y - LEFT_EYE.y);
+  const scale = dstDist / srcDist;
+  const theta = Math.atan2(RIGHT_EYE.y - LEFT_EYE.y, RIGHT_EYE.x - LEFT_EYE.x) - Math.atan2(ry - ly, rx - lx);
+  const a = scale * Math.cos(theta);
+  const b = scale * Math.sin(theta);
+  const tx = LEFT_EYE.x - (a * lx - b * ly);
+  const ty = LEFT_EYE.y - (b * lx + a * ly);
+  const canvas = document.createElement("canvas");
+  canvas.width = 112;
+  canvas.height = 112;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.setTransform(a, b, -b, a, tx, ty);
+  ctx.drawImage(source, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return ctx.getImageData(0, 0, 112, 112);
+}
+
 function cropTo112(source: CanvasImageSource, box: { x: number; y: number; w: number; h: number }) {
   const canvas = document.createElement("canvas");
   canvas.width = 112;
@@ -60,8 +105,9 @@ function l2normalize(values: Float32Array | number[]) {
 export async function embedFace(
   source: CanvasImageSource,
   box: { x: number; y: number; w: number; h: number },
+  landmarks?: Array<{ x: number; y: number }>,
 ) {
-  const crop = cropTo112(source, box);
+  const crop = (landmarks ? alignedCropTo112(source, landmarks) : null) ?? cropTo112(source, box);
   const input = toNchw(crop);
   const runtime = await loadSession();
   const name = runtime.inputNames[0];

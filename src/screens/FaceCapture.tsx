@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
-import { demoEmbedding, hashEmbedding, type FaceCaptureResult } from "../lib/face";
+import { demoEmbedding, hashEmbedding, type FaceCaptureResult, type ReviewStills } from "../lib/face";
 import { embedFace } from "../lib/faceEmbed";
 import {
   bothEyesBlinking,
   detectFaces,
-  dominantChannel,
   faceBox,
   faceCount,
   faceInsideGuide,
+  flashShiftedToward,
   loadFaceLandmarker,
   meanRgb,
   videoHasFrame,
@@ -54,6 +54,7 @@ export function FaceCapture({
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
   const [step, setStep] = useState<Step>("look");
   const [flashColor, setFlashColor] = useState<"r" | "g" | "b" | null>(null);
   const [prompt, setPrompt] = useState("Look at the phone.");
@@ -121,41 +122,29 @@ export function FaceCapture({
     });
   }
 
-  async function uploadStills(
-    outcome: "pass" | "fail",
-    kind: FaceCaptureResult["kind"],
-    stills: { start: Blob | null; flash: Blob | null; result: Blob | null },
-  ) {
+  async function uploadFailStills(kind: FaceCaptureResult["kind"], stills: ReviewStills) {
     try {
-      const created = await api.createFaceReview({
+      await api.saveReviewStills({
         ticketId,
         eventId,
         captureKind: kind,
-        outcome,
+        outcome: "fail",
         purpose,
+        kioskToken,
+        stills,
       });
-      const slots = [
-        ["start", stills.start],
-        ["flash", stills.flash],
-        ["result", stills.result],
-      ] as const;
-      for (const [slot, blob] of slots) {
-        if (!blob) continue;
-        await api.reviewUpload({ reviewId: created.id, slot, blob });
-      }
     } catch {
-      /* Review upload is evidence only; match already decided. */
-      void kioskToken;
+      setReviewNotice("Review snapshots could not be saved.");
     }
   }
 
-  async function finishFail(message: string, stills: { start: Blob | null; flash: Blob | null; result: Blob | null }) {
+  async function finishFail(message: string, stills: ReviewStills) {
     setError(message);
     setRunning(false);
     setBusy(false);
     setFlashColor(null);
     const resultBlob = stills.result ?? (await snapJpeg());
-    void uploadStills("fail", "camera", { ...stills, result: resultBlob });
+    void uploadFailStills("camera", { ...stills, result: resultBlob });
   }
 
   async function runCheck() {
@@ -163,6 +152,7 @@ export function FaceCapture({
     setBusy(true);
     setRunning(true);
     setError("");
+    setReviewNotice("");
     setStep("look");
     setPrompt("Look at the phone.");
     try {
@@ -218,17 +208,35 @@ export function FaceCapture({
       }
 
       const sequence = shuffledRgb();
-      const seen: Array<"r" | "g" | "b"> = [];
       let flashStill: Blob | null = null;
       setStep("flash");
       for (const color of sequence) {
+        setFlashColor(null);
+        await wait(80);
+        const before = detectFaces(videoRef.current!);
+        const baselineBox = faceBox(
+          before,
+          videoRef.current!.videoWidth || 320,
+          videoRef.current!.videoHeight || 240,
+        );
+        if (!baselineBox) {
+          await finishFail("Keep your face in the oval during the colour flash.", {
+            start: startStill,
+            flash: flashStill,
+            result: await snapJpeg(),
+          });
+          return;
+        }
+        const baseline = meanRgb(sampleBox(videoRef.current!, baselineBox));
         setFlashColor(color);
         await wait(FLASH_MS);
-        const box = (() => {
-          const detected = detectFaces(videoRef.current!);
-          return faceBox(detected, videoRef.current!.videoWidth || 320, videoRef.current!.videoHeight || 240);
-        })();
-        if (!box) {
+        const during = detectFaces(videoRef.current!);
+        const flashedBox = faceBox(
+          during,
+          videoRef.current!.videoWidth || 320,
+          videoRef.current!.videoHeight || 240,
+        );
+        if (!flashedBox) {
           await finishFail("Keep your face in the oval during the colour flash.", {
             start: startStill,
             flash: flashStill,
@@ -236,19 +244,18 @@ export function FaceCapture({
           });
           return;
         }
-        const crop = sampleBox(videoRef.current, box);
-        seen.push(dominantChannel(meanRgb(crop)));
+        const flashed = meanRgb(sampleBox(videoRef.current!, flashedBox));
+        if (!flashShiftedToward(baseline, flashed, color)) {
+          await finishFail("The colour flash did not match. A held-up photo usually fails this step.", {
+            start: startStill,
+            flash: flashStill,
+            result: await snapJpeg(cssFlash(color)),
+          });
+          return;
+        }
         if (color === sequence[1]) flashStill = await snapJpeg(cssFlash(color));
       }
       setFlashColor(null);
-      if (seen.join("") !== sequence.join("")) {
-        await finishFail("The colour flash did not match. A held-up photo usually fails this step.", {
-          start: startStill,
-          flash: flashStill,
-          result: await snapJpeg(),
-        });
-        return;
-      }
 
       const detected = detectFaces(videoRef.current);
       if (faceCount(detected) !== 1) {
@@ -261,19 +268,18 @@ export function FaceCapture({
       }
       const box = faceBox(detected, videoRef.current.videoWidth || 320, videoRef.current.videoHeight || 240);
       if (!box) throw new Error("Could not crop the face");
-      const embedding = await embedFace(videoRef.current, box);
+      const embedding = await embedFace(videoRef.current, box, detected.faceLandmarks?.[0]);
       const derivedReference = await hashEmbedding(embedding);
       const resultStill = await snapJpeg();
       setStep("done");
       setPrompt("Pass");
-      const payload: FaceCaptureResult = {
+      onCaptured({
         kind: "camera",
         derivedReference,
         embedding,
         outcome: "pass",
-      };
-      void uploadStills("pass", "camera", { start: startStill, flash: flashStill, result: resultStill });
-      onCaptured(payload);
+        stills: { start: startStill, flash: flashStill, result: resultStill },
+      });
     } catch (caught) {
       const raw = caught instanceof Error ? caught.message : "Face check failed";
       setError(
@@ -366,6 +372,7 @@ export function FaceCapture({
           )}
 
           {error && <p className="mt-2 text-[7.5px] text-[#ffb3c7]">{error}</p>}
+          {reviewNotice && <p className="mt-2 text-[7.5px] text-[#ffd36b]">{reviewNotice}</p>}
 
           <div className={`mt-3 grid gap-1.5 ${isDemo ? "grid-cols-2" : "grid-cols-1"}`}>
             <button

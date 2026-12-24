@@ -317,7 +317,6 @@ function ArrivalScreen({
   onResale,
   onBrowse,
   onMyTicket,
-  onBenefits,
   onRegister,
 }: {
   fanClubLevel: number;
@@ -328,7 +327,6 @@ function ArrivalScreen({
   onResale: () => void;
   onBrowse?: () => void;
   onMyTicket: () => void;
-  onBenefits: () => void;
   onRegister: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -437,12 +435,7 @@ function ArrivalScreen({
                 </strong>
               </span>
             </div>
-            <button
-              className="border-b border-[#78908a] pb-0.5 text-[7px] font-bold text-[#526963]"
-              onClick={onBenefits}
-            >
-              Queue priority
-            </button>
+            <span className="text-[7px] font-bold text-[#7b8986]">Verified club</span>
           </div>
           <div className="mt-3 grid grid-cols-[92px_1fr] items-center gap-3">
             <div className="relative h-[108px] overflow-hidden rounded-[3px_3px_12px_3px] bg-[#07182e]">
@@ -2189,7 +2182,6 @@ function ListingDetailScreen({
   onBack,
   onHome,
   onBuy,
-  onEarnCredit,
 }: {
   listing: ResaleListing;
   event: EventData;
@@ -2197,7 +2189,6 @@ function ListingDetailScreen({
   onBack: () => void;
   onHome: () => void;
   onBuy: () => void;
-  onEarnCredit: () => void;
 }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const depositWaived = listing.sellerLevel >= 2;
@@ -2458,7 +2449,6 @@ function ListingDetailScreen({
         <SellerProfileSheet
           listing={listing}
           onClose={() => setProfileOpen(false)}
-          onEarnCredit={onEarnCredit}
         />
       )}
     </div>
@@ -2468,11 +2458,9 @@ function ListingDetailScreen({
 function SellerProfileSheet({
   listing,
   onClose,
-  onEarnCredit,
 }: {
   listing: ResaleListing;
   onClose: () => void;
-  onEarnCredit: () => void;
 }) {
   const circumference = 2 * Math.PI * 42;
   const scoreOffset = circumference * (1 - listing.score / 100);
@@ -2557,23 +2545,11 @@ function SellerProfileSheet({
         </div>
 
         <div className="how-credit">
-          <strong>How Fan Credit works</strong>
+          <strong>Seller profile</strong>
           <p>
-            Verified Official Fan Clubs score attendance, IG/TikTok and fan projects, then sync
-            Lv1–Lv3. Level 4 Verified Guardian (HK$28/mo) requires Lv3 first. Levels set resale
-            queue priority only — Lv4 before Lv3, same level FCFS.
+            Face-bound resale only. Fan-club credit is not part of this product.
           </p>
         </div>
-
-        <button
-          className="wide-primary"
-          onClick={() => {
-            onClose();
-            onEarnCredit();
-          }}
-        >
-          Explore Fan Credit <ArrowIcon />
-        </button>
       </section>
     </div>
   );
@@ -4581,7 +4557,7 @@ function TransferScreen({
                 </strong>
                 <em className={scanDone ? "" : "is-off"}>{scanDone ? "ACTIVE" : "PENDING"}</em>
               </div>
-              <p className="gate-audit">Optional internal NFT audit trail · A → B logged</p>
+              <p className="gate-audit">Venue-side face bind · A → B logged</p>
             </div>
           ) : frame.visual === "escrow" ? (
             <div className="transfer-visual transfer-visual-3">
@@ -6396,6 +6372,11 @@ export default function App() {
         api.loadMyTransfers(),
         api.loadMyPayments(),
       ]);
+      if (nextProfile?.deactivated_at) {
+        await api.signOut();
+        showNotice("This account is deactivated");
+        return;
+      }
       setProfile(nextProfile);
       setLiveEvents(events);
       setLiveTickets(tickets);
@@ -6719,6 +6700,7 @@ export default function App() {
           userId={session?.user.id ?? "kiosk"}
           isDemo={false}
           eventName={kioskSession.event_name}
+          eventId={kioskSession.event_id}
           presetQr={gateQr}
           kioskToken={kioskToken}
           onBack={() => undefined}
@@ -6861,7 +6843,6 @@ export default function App() {
               if (!requireAuth("wallet")) return;
               setScreen("wallet");
             }}
-            onBenefits={() => setScreen("benefits")}
             onRegister={() => openRegister(featuredEvent.name, "arrival")}
           />
         )}
@@ -6974,7 +6955,6 @@ export default function App() {
               }
               showNotice("This listing is demo-only and is not connected to Supabase");
             }}
-            onEarnCredit={() => setScreen("credit")}
           />
         )}
         {screen === "pay" && selectedListing.listingId && (

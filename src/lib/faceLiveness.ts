@@ -149,10 +149,20 @@ export function meanRgb(image: ImageData) {
   return { r: r / n, g: g / n, b: b / n };
 }
 
-export function dominantChannel(rgb: { r: number; g: number; b: number }): "r" | "g" | "b" {
-  if (rgb.r >= rgb.g && rgb.r >= rgb.b) return "r";
-  if (rgb.g >= rgb.r && rgb.g >= rgb.b) return "g";
-  return "b";
+export function flashShiftedToward(
+  baseline: { r: number; g: number; b: number },
+  flashed: { r: number; g: number; b: number },
+  color: "r" | "g" | "b",
+) {
+  const sumB = baseline.r + baseline.g + baseline.b || 1;
+  const sumF = flashed.r + flashed.g + flashed.b || 1;
+  const dR = flashed.r / sumF - baseline.r / sumB;
+  const dG = flashed.g / sumF - baseline.g / sumB;
+  const dB = flashed.b / sumF - baseline.b / sumB;
+  const minShare = 0.012;
+  if (color === "r") return dR > minShare && dR > dG && dR > dB;
+  if (color === "g") return dG > minShare && dG > dR && dG > dB;
+  return dB > minShare && dB > dR && dB > dG;
 }
 
 export function shuffledRgb(): Array<"r" | "g" | "b"> {

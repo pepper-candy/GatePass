@@ -1,3 +1,4 @@
+import type { ReviewStills } from "./face";
 import { supabase, supabasePublishableKey, supabaseUrl } from "./supabase";
 import type {
   AccountRole,
@@ -233,14 +234,17 @@ export async function createFaceReview(input: {
   captureKind: CaptureKind;
   outcome: "pass" | "fail";
   purpose: string;
+  kioskToken?: string;
 }) {
-  const { data, error } = await supabase.rpc("gp_create_face_review", {
+  const payload: Record<string, unknown> = {
     p_ticket_id: input.ticketId ?? null,
     p_event_id: input.eventId ?? null,
     p_capture_kind: input.captureKind,
     p_outcome: input.outcome,
     p_purpose: input.purpose,
-  });
+  };
+  if (input.kioskToken) payload.p_kiosk_token = input.kioskToken;
+  const { data, error } = await supabase.rpc("gp_create_face_review", payload);
   if (error) throw new Error(asError(error, "Could not start a review record"));
   return data as { id: string; r2_prefix: string };
 }
@@ -376,6 +380,13 @@ export async function signIn(email: string, password: string) {
     password,
   });
   if (error) throw new Error(asError(error, "Could not sign in"));
+  if (data.user) {
+    const profile = await loadProfile(data.user.id);
+    if (profile?.deactivated_at) {
+      await signOut();
+      throw new Error("This account is deactivated");
+    }
+  }
   return data;
 }
 
@@ -496,21 +507,24 @@ export async function reviewUpload(input: {
   reviewId: string;
   slot: "start" | "flash" | "result";
   blob: Blob;
+  kioskToken?: string;
 }) {
   if (!supabaseUrl || !supabasePublishableKey) {
     throw new Error("Could not upload review stills");
   }
   const { data: sessionData } = await supabase.auth.getSession();
   const token = sessionData.session?.access_token || supabasePublishableKey;
+  const headers: Record<string, string> = {
+    apikey: supabasePublishableKey,
+    authorization: `Bearer ${token}`,
+    "content-type": input.blob.type || "image/jpeg",
+    "x-review-id": input.reviewId,
+    "x-review-slot": input.slot,
+  };
+  if (input.kioskToken) headers["x-kiosk-token"] = input.kioskToken;
   const response = await fetch(`${supabaseUrl}/functions/v1/review-upload`, {
     method: "POST",
-    headers: {
-      apikey: supabasePublishableKey,
-      authorization: `Bearer ${token}`,
-      "content-type": input.blob.type || "image/jpeg",
-      "x-review-id": input.reviewId,
-      "x-review-slot": input.slot,
-    },
+    headers,
     body: input.blob,
   });
   const payload = (await response.json().catch(() => ({}))) as { key?: string; error?: string };
@@ -518,6 +532,28 @@ export async function reviewUpload(input: {
     throw new Error(payload.error || "Could not upload review stills");
   }
   return payload as { key: string };
+}
+
+export async function saveReviewStills(input: {
+  ticketId?: string | null;
+  eventId?: string | null;
+  captureKind: CaptureKind;
+  outcome: "pass" | "fail";
+  purpose: string;
+  kioskToken?: string;
+  stills?: ReviewStills;
+}) {
+  const created = await createFaceReview(input);
+  const slots = [
+    ["start", input.stills?.start],
+    ["flash", input.stills?.flash],
+    ["result", input.stills?.result],
+  ] as const;
+  for (const [slot, blob] of slots) {
+    if (!blob) continue;
+    await reviewUpload({ reviewId: created.id, slot, blob, kioskToken: input.kioskToken });
+  }
+  return created;
 }
 
 export async function reviewUrl(reviewId: string, slot: "start" | "flash" | "result") {

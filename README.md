@@ -58,12 +58,13 @@ npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations
 npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224181000_admin_and_kiosk.sql
 npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224190000_face_embeddings_and_reviews.sql
 npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224200000_admin_lists_volatile.sql
+npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224210000_review_auth_and_deactivate.sql
 ```
 
-If `20000`–`190000` are already applied, run **only** the latest:
+If `180000`–`200000` are already applied, run **only** the latest:
 
 ```powershell
-npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224200000_admin_lists_volatile.sql
+npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224210000_review_auth_and_deactivate.sql
 ```
 
 `180000` only adds the `admin` enum value. Finish it before `181000`. Do not rename the existing `2024*` files.
@@ -141,7 +142,7 @@ Review stills are compressed JPEGs (start, RGB flash, result) for **pass and fai
 
 - **MediaPipe Face Landmarker** (`face_landmarker.task`, Apache 2.0): one face, blink, small head turn. Landmarks are **not** the signature.
 - **OpenCV Zoo SFace** (`face_recognition_sface_2021dec.onnx`, normal 2021dec, not quantized) via ONNX Runtime Web: this **is** the face signature. Directory labelled Apache 2.0; training-data provenance is not a cleared commercial biometric licence.
-- **RGB colour flash**: GatePass app code. A held-up photo should fail.
+- **RGB colour flash**: GatePass app code. Each flash is compared with a baseline frame taken just before it; the face colour must shift toward the flashed colour (not whichever RGB channel is strongest). A held-up photo should fail.
 
 See `public/models/LICENCES.md`. InsightFace `buffalo_*` is not used. The matcher is cosine similarity ≥ 0.36 on the server. Demo capture skips that match **only** when `profiles.is_demo` is true.
 

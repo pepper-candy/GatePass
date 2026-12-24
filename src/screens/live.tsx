@@ -7,6 +7,7 @@ import {
   qrPayload,
   SELLER_FEE_HKD,
   statusLabel,
+  ticketIdFromQr,
   ticketTypeFromCase,
   type EventRow,
   type GateCheckResult,
@@ -32,6 +33,24 @@ import {
   TicketMark,
 } from "../ui/chrome";
 import { FaceCapture } from "./FaceCapture";
+
+async function persistServerReview(
+  result: FaceCaptureResult,
+  outcome: "pass" | "fail",
+  extra: { ticketId?: string | null; eventId?: string | null; purpose: string; kioskToken?: string },
+) {
+  if (!result.stills) return;
+  const api = await import("../lib/api");
+  await api.saveReviewStills({
+    ticketId: extra.ticketId,
+    eventId: extra.eventId,
+    captureKind: result.kind,
+    outcome,
+    purpose: extra.purpose,
+    kioskToken: extra.kioskToken,
+    stills: result.stills,
+  });
+}
 
 const ticketTypeOptions: Array<{ value: TicketType; label: string; title: string; hint: string }> = [
   { value: "e_ticket", label: "CASE 1", title: "E-ticket", hint: "External QR" },
@@ -74,6 +93,10 @@ export function AuthScreen({
       } else {
         const signed = await api.signIn(email, password);
         const profile = signed.user?.id ? await api.loadProfile(signed.user.id) : null;
+        if (profile?.deactivated_at) {
+          await api.signOut();
+          throw new Error("This account is deactivated");
+        }
         onSignedIn(profile?.role);
       }
     } catch (caught) {
@@ -219,6 +242,7 @@ export function LiveRegisterScreen({
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
   const [created, setCreated] = useState<TicketRow | null>(null);
   const [pendingBind, setPendingBind] = useState<TicketRow | null>(null);
 
@@ -260,6 +284,7 @@ export function LiveRegisterScreen({
     if (!pendingBind) return;
     setBusy(true);
     setError("");
+    setReviewNotice("");
     try {
       const api = await import("../lib/api");
       const ticket = await api.bindFace({
@@ -269,8 +294,26 @@ export function LiveRegisterScreen({
         derivedReference: capture.derivedReference,
         embedding: capture.embedding,
       });
+      try {
+        await persistServerReview(capture, "pass", {
+          ticketId: ticket.id,
+          eventId: ticket.event_id,
+          purpose: "bind",
+        });
+      } catch {
+        setReviewNotice("Review snapshots could not be saved.");
+      }
       onRegistered(ticket);
     } catch (caught) {
+      try {
+        await persistServerReview(capture, "fail", {
+          ticketId: pendingBind.id,
+          eventId: pendingBind.event_id,
+          purpose: "bind",
+        });
+      } catch {
+        setReviewNotice("Review snapshots could not be saved.");
+      }
       setError(caught instanceof Error ? caught.message : "Face bind failed");
     } finally {
       setBusy(false);
@@ -312,6 +355,7 @@ export function LiveRegisterScreen({
             </div>
           </section>
           {error && <StatusBanner tone="error">{error}</StatusBanner>}
+          {reviewNotice && <StatusBanner>{reviewNotice}</StatusBanner>}
           <FaceCapture
             userId={userId}
             subjectId={created.id}
@@ -493,10 +537,12 @@ export function LiveFaceBindScreen({
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
 
   async function captured(result: FaceCaptureResult) {
     setBusy(true);
     setError("");
+    setReviewNotice("");
     try {
       const api = await import("../lib/api");
       const next = await api.bindFace({
@@ -506,8 +552,26 @@ export function LiveFaceBindScreen({
         derivedReference: result.derivedReference,
         embedding: result.embedding,
       });
+      try {
+        await persistServerReview(result, "pass", {
+          ticketId: next.id,
+          eventId: next.event_id,
+          purpose: "bind",
+        });
+      } catch {
+        setReviewNotice("Review snapshots could not be saved.");
+      }
       onBound(next);
     } catch (caught) {
+      try {
+        await persistServerReview(result, "fail", {
+          ticketId: ticket.id,
+          eventId: ticket.event_id,
+          purpose: "bind",
+        });
+      } catch {
+        setReviewNotice("Review snapshots could not be saved.");
+      }
       setError(caught instanceof Error ? caught.message : "Face bind failed");
     } finally {
       setBusy(false);
@@ -525,6 +589,7 @@ export function LiveFaceBindScreen({
           succeeds, the ticket stays registered and cannot be used at the gate.
         </p>
         {error && <StatusBanner tone="error">{error}</StatusBanner>}
+        {reviewNotice && <StatusBanner>{reviewNotice}</StatusBanner>}
         <FaceCapture
           userId={userId}
           subjectId={ticket.id}
@@ -643,6 +708,7 @@ export function LiveHandoverScreen({
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
   const timed = Boolean(transfer.window_expires_at);
   const remainingMs = transfer.window_expires_at
     ? new Date(transfer.window_expires_at).getTime() - now
@@ -660,6 +726,8 @@ export function LiveHandoverScreen({
   async function captured(result: FaceCaptureResult) {
     setBusy(true);
     setError("");
+    setReviewNotice("");
+    const purpose = role === "seller" ? "resale_seller" : "resale_buyer";
     try {
       const api = await import("../lib/api");
       await api.transferFaceCheck({
@@ -669,8 +737,26 @@ export function LiveHandoverScreen({
         captureKind: result.kind,
         derivedReference: result.derivedReference,
       });
+      try {
+        await persistServerReview(result, "pass", {
+          ticketId: ticket.id,
+          eventId: ticket.event_id,
+          purpose,
+        });
+      } catch {
+        setReviewNotice("Review snapshots could not be saved.");
+      }
       onChanged();
     } catch (caught) {
+      try {
+        await persistServerReview(result, "fail", {
+          ticketId: ticket.id,
+          eventId: ticket.event_id,
+          purpose,
+        });
+      } catch {
+        setReviewNotice("Review snapshots could not be saved.");
+      }
       setError(caught instanceof Error ? caught.message : "Face check failed");
       onChanged();
     } finally {
@@ -754,6 +840,7 @@ export function LiveHandoverScreen({
           </StatusBanner>
         )}
         {error && <StatusBanner tone="error">{error}</StatusBanner>}
+        {reviewNotice && <StatusBanner>{reviewNotice}</StatusBanner>}
         {transfer.status === "pending" && role !== "other" && !expired && (
           <FaceCapture
             userId={userId}
@@ -795,6 +882,7 @@ export function LiveGateScreen({
   userId,
   isDemo = false,
   eventName,
+  eventId,
   presetQr,
   kioskToken,
   onBack,
@@ -806,6 +894,7 @@ export function LiveGateScreen({
   userId: string;
   isDemo?: boolean;
   eventName?: string;
+  eventId?: string;
   presetQr: string;
   kioskToken?: string;
   onBack: () => void;
@@ -820,6 +909,8 @@ export function LiveGateScreen({
   const [result, setResult] = useState<GateCheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
+  const parsedTicketId = ticketIdFromQr(payload);
 
   useEffect(() => {
     setPayload(presetQr);
@@ -833,6 +924,7 @@ export function LiveGateScreen({
     }
     setBusy(true);
     setError("");
+    setReviewNotice("");
     try {
       const api = await import("../lib/api");
       const next = await api.gateCheck({
@@ -844,8 +936,28 @@ export function LiveGateScreen({
         embedding: capture.embedding,
       });
       setResult(next);
+      try {
+        await persistServerReview(capture, next.result === "admitted" ? "pass" : "fail", {
+          ticketId: next.ticket_id ?? parsedTicketId,
+          eventId: eventId ?? null,
+          purpose: "gate",
+          kioskToken,
+        });
+      } catch {
+        setReviewNotice("Review snapshots could not be saved.");
+      }
       onChecked?.();
     } catch (caught) {
+      try {
+        await persistServerReview(capture, "fail", {
+          ticketId: parsedTicketId,
+          eventId: eventId ?? null,
+          purpose: "gate",
+          kioskToken,
+        });
+      } catch {
+        setReviewNotice("Review snapshots could not be saved.");
+      }
       setError(caught instanceof Error ? caught.message : "Gate check failed");
     } finally {
       setBusy(false);
@@ -887,6 +999,8 @@ export function LiveGateScreen({
           subjectId={payload || "gate"}
           isDemo={isDemo}
           purpose="gate"
+          ticketId={parsedTicketId ?? undefined}
+          eventId={eventId}
           kioskToken={kioskToken}
           consent={consent}
           onConsent={setConsent}
@@ -895,6 +1009,7 @@ export function LiveGateScreen({
         />
         {capture && <StatusBanner tone="ok">Face capture saved as a derived reference.</StatusBanner>}
         {error && <StatusBanner tone="error">{error}</StatusBanner>}
+        {reviewNotice && <StatusBanner>{reviewNotice}</StatusBanner>}
         {result && (
           <section className={`gate-panel${admitted ? "" : " is-backup"}`}>
             <div className="gate-panel-head">
