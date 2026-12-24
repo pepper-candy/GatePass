@@ -8,11 +8,11 @@ This is a local prototype. It is not a primary ticket shop, not connected to Cit
 
 1. Create (or open) a [Supabase](https://supabase.com) project. The app already expects keys in `.env.local`.
 2. Run **both** SQL migrations in the Supabase SQL editor, in order.
-3. Deploy the `demo-session` Edge Function (required for Continue as demo).
+3. Deploy the `demo-session` Edge Function (required for Demo seller / Demo buyer / Kiosk).
 4. Turn **off** Confirm email: Authentication → Sign In / Providers → Email. That is only so **Sign in** testers can log in without a mailbox. Do **not** Add user for the shared demo.
 5. Optional: create **one** normal account in the app (Sign in card). That user can register, buy, and resell. Do not create `demo-seller@` / `demo-buyer@` / `demo-gate@` in Authentication → Users.
 
-**Continue as demo** signs into **real Auth users** on this Supabase project (`demo-seller@`, `demo-buyer@`, `demo-gate@`). Registering, buying, listing, paying, and gate scans write to the **main database**. They are not a sandbox. Use them so you do not create extra accounts; expect those rows to show up for every tester.
+Cover **Demo seller**, **Demo buyer**, and **Kiosk** sign into **real Auth users** on this Supabase project (`demo-seller@`, `demo-buyer@`, `demo-gate@`). Registering, buying, listing, paying, and gate scans write to the **main database**. They are not a sandbox. Use them so you do not create extra accounts; expect those rows to show up for every tester.
 
 ## Install and run (Windows PowerShell)
 
@@ -39,7 +39,7 @@ npm run dev
 
 Open the URL Vite prints (default `http://localhost:5173`).
 
-On a phone browser on the same network, the 390×844 frame fills the screen. It is not restyled.
+On a phone browser on the same network, the app fills the screen.
 
 ## Supabase migration
 
@@ -47,7 +47,7 @@ On a phone browser on the same network, the 390×844 frame fills the screen. It 
 2. Paste and run `supabase/migrations/20241224120000_init.sql`.
 3. Paste and run `supabase/migrations/20241224140000_roles_and_demo.sql`.
 
-That creates tables, Row Level Security, RPCs, and immutable `profiles.role` / `is_demo`. The three shared demo users are created on first **Continue as demo**, not by this SQL.
+That creates tables, Row Level Security, RPCs, and immutable `profiles.role` / `is_demo`. The three shared demo users are created on first cover demo entrance, not by this SQL.
 
 The browser only uses the URL and publishable key. The service role key must never go in frontend code or `.env.local`.
 
@@ -64,28 +64,28 @@ npx supabase functions deploy demo-session
 
 `supabase/config.toml` sets `verify_jwt = false` for this function so the cover screen can call it before a session exists. Hosted functions already receive `SUPABASE_SERVICE_ROLE_KEY`; do not copy that key into `.env.local`.
 
-Until this function is deployed, **Continue as demo** will fail. Normal email/password accounts still work.
+Until this function is deployed, the three cover demo entries will fail. Normal email/password accounts still work.
 
 ## Testing (shared demo — preferred)
 
-Do **not** sign out and into another account just to test another interface. Use Continue as demo:
+The cover has three live-account buttons. Pick the party you need; there is no in-app switcher.
 
-1. Cover → **Continue as demo**. You land as Demo seller, a real account. Anything you register or list is in the live database for every tester.
+1. Cover → **Demo seller**. Anything you register or list is in the live database for every tester.
 2. Register an already-bought ticket, bind a face (camera, or **Demo capture** if the camera is blocked), list it. Seller fee is HK$0.
-3. Use the **Shared demo for testing** switcher to become Demo buyer. Do not sign out. Open the listing. Pay the listing price plus HK$30. Payment is simulated and held.
-4. Switch back to Demo seller and complete the seller live face check, then Demo buyer for the buyer check. For a physical ticket already in hand, both must finish within 15 minutes. Tester control: **Simulate 15-minute expiry**.
+3. Sign out (Leave demo on Account) back to cover, then **Demo buyer**. Open the listing. Pay the listing price plus HK$30. Payment is simulated and held.
+4. Leave demo, enter **Demo seller** for the seller live face check, then **Demo buyer** for the buyer check. For a physical ticket already in hand, both must finish within 15 minutes. Tester control: **Simulate 15-minute expiry**.
 5. The ticket moves to the Demo buyer wallet. The seller’s old QR is revoked.
-6. Switch to Demo gate staff. Paste the buyer QR, complete the face check, admit once. Second use fails. The seller’s old QR is rejected with a plain-language reason. Scan history is on the History tab.
-7. Switch back to Demo seller or Demo buyer. On that listing/pass, **simulate 24 hours after the show**. If entry succeeded, seller payout is released. If entry failed, the buyer is refunded.
+6. Cover → **Kiosk**. Paste the buyer QR, complete the face check, admit once. Second use fails. The seller’s old QR is rejected with a plain-language reason. Scan history is on the History tab.
+7. Leave demo, enter **Demo seller** or **Demo buyer**. On that listing/pass, **simulate 24 hours after the show**. If entry succeeded, seller payout is released. If entry failed, the buyer is refunded.
 8. Refresh. The same rows are still in Supabase. They never appear in a normal signed-in wallet.
 
-**Leave demo** returns to the cover. Normal accounts never see the role switcher and cannot change `profiles.role` from the browser.
+**Leave demo** is on Account and returns to the cover. Normal accounts cannot change `profiles.role` from the browser.
 
 Uncollected physical tickets cannot start a new resale inside 72 hours before the event. That cutoff is shown on the listing screen.
 
 ## Normal accounts (one role each)
 
-A normal signed-in user gets the Figma fan app and can register, buy, and resell. **Venue kiosk** is a separate screen (QR + face at the gate). Developers open it with Continue as demo → Venue kiosk, without making a staff account.
+A normal signed-in user gets the fan app and can register, buy, and resell. **Kiosk** is a separate gate screen (QR + face). Developers open it from the cover, without making a staff account.
 
 ## Page map
 
@@ -96,7 +96,7 @@ A normal signed-in user gets the Figma fan app and can register, buy, and resell
 ## Screens connected to Supabase
 
 - Sign in / sign up (normal user)
-- Continue as demo (fan app + venue kiosk, no extra accounts)
+- Cover Demo seller / Demo buyer / Kiosk (live shared accounts, no extra sign-up)
 - Register your already-bought ticket
 - Face bind (camera or labelled demo capture)
 - Wallet (status: registered, face-bound, listed, transfer pending, owned, used, refunded)
@@ -109,7 +109,6 @@ A normal signed-in user gets the Figma fan app and can register, buy, and resell
 
 ## Still demo-only (visual, not wired)
 
-- Cover Path C meetup slideshow
 - Fan club / queue priority / Credit jar
 - Volunteer, POAP, club benefits
 - Friend transfer

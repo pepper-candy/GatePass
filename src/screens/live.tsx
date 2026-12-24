@@ -87,9 +87,9 @@ export function AuthScreen({
           {mode === "in" ? "Sign in to GatePass." : "Create a normal account."}
         </h1>
         <p className="mt-2.5 max-w-[335px] text-[9px] leading-[1.5] text-[#637370]">
-          A normal account can register a ticket, buy resale, and list it again. Continue as demo
-          signs into real shared accounts on the live database — the same tickets and listings every
-          tester sees.
+          A normal account can register a ticket, buy resale, and list it again. Cover Demo seller,
+          Demo buyer, and Kiosk sign into real shared accounts on the live database — the same
+          tickets and listings every tester sees.
         </p>
         <div className="mt-4 grid grid-cols-2 rounded-full border border-[#d5dfdd] bg-white p-0.5">
           {(

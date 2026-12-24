@@ -32,7 +32,7 @@ import {
   PaymentStateCard,
   TransferListScreen,
 } from "./screens/live";
-import { DemoSwitcher, LoadingBlock, StatusBanner } from "./ui/chrome";
+import { LoadingBlock, StatusBanner } from "./ui/chrome";
 
 type IconProps = { className?: string };
 
@@ -3346,14 +3346,12 @@ type WalletStatus = "Active" | "Listed" | "Transferred";
 
 function CoverScreen({
   onSignIn,
-  onContinueDemo,
-  onPathC,
+  onEnterDemo,
   demoBusy,
   demoError,
 }: {
   onSignIn: () => void;
-  onContinueDemo: () => void;
-  onPathC: () => void;
+  onEnterDemo: (party: AccountRole) => void;
   demoBusy?: boolean;
   demoError?: string;
 }) {
@@ -3366,15 +3364,15 @@ function CoverScreen({
         </div>
 
         <div className="cover-hero">
-          <span className="cover-index">HK / VENUE-SIDE PROXY</span>
+          <span className="cover-index">VENUE-SIDE RESALE</span>
           <h1>
             GatePass
             <small>Face-bound resale. Fraud-free gates.</small>
           </h1>
           <p>
-            An independent venue-side proxy for resale and ticketing-fraud control in Hong Kong. Buy
-            on any external primary platform, register here, then enter with a consented on-device /
-            venue-kiosk face check — no HKID required, encrypted facial template hash, PDPO-aware.
+            Register a ticket you already bought, resell it face-bound, or buy a face-bound seat.
+            Payment is held until 24 hours after the show. The venue kiosk admits only the current
+            face-bound owner.
           </p>
           <span className="cover-disclaimer">
             Not affiliated with Cityline, URBTIX or Trip.com · No organiser APIs
@@ -3387,62 +3385,39 @@ function CoverScreen({
           </p>
         )}
         <div className="demo-paths">
-          <button onClick={onContinueDemo} disabled={demoBusy}>
-            <span>SHARED LIVE ACCOUNTS</span>
-            <strong>Continue as demo</strong>
-            <p>
-              Signs into real accounts on this Supabase project. Tickets, listings, payments, and
-              scans write to the main database. Switch Demo seller / Demo buyer for the fan app, or
-              Venue kiosk for the gate screen.
-            </p>
+          <button disabled={demoBusy} onClick={() => onEnterDemo("seller")}>
+            <span>LIVE ACCOUNT</span>
+            <strong>Demo seller</strong>
+            <p>Fan app as the shared seller. Writes to the live database.</p>
             <i>
-              {demoBusy ? "Opening live demo accounts…" : "Enter live demo accounts"} <ArrowIcon />
+              {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
             </i>
           </button>
-          <button onClick={onSignIn}>
-            <span>NORMAL ACCOUNT</span>
+          <button disabled={demoBusy} onClick={() => onEnterDemo("buyer")}>
+            <span>LIVE ACCOUNT</span>
+            <strong>Demo buyer</strong>
+            <p>Fan app as the shared buyer. Same live tickets and listings.</p>
+            <i>
+              {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
+            </i>
+          </button>
+          <button disabled={demoBusy} onClick={() => onEnterDemo("gate_staff")}>
+            <span>VENUE</span>
+            <strong>Kiosk</strong>
+            <p>Gate check screen for the venue. Scans write to live history.</p>
+            <i>
+              {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
+            </i>
+          </button>
+          <button className="cover-signin" onClick={onSignIn}>
+            <span>YOUR ACCOUNT</span>
             <strong>Sign in or create an account</strong>
-            <p>
-              A normal user can register a ticket, buy resale, and list it again. The venue kiosk is
-              a separate kiosk screen — open it from Continue as demo (also a real account).
-            </p>
+            <p>Register, buy, and resell on your own user. Not the shared demo parties.</p>
             <i>
               Sign in <ArrowIcon />
             </i>
           </button>
         </div>
-        <button className="cover-path-c" onClick={onPathC}>
-          <span>
-            <small>PATH C · MEETUP</small>
-            <strong>Case 3 physical handover</strong>
-          </span>
-          <em>15-min dual face scan</em>
-          <ArrowIcon />
-        </button>
-
-        <section className="idea-legend">
-          <p>PRODUCT LAYERS</p>
-          <div>
-            <span>01</span>
-            <strong>Venue-Side Proxy</strong>
-            <small>Barcode flag on gate list</small>
-          </div>
-          <div>
-            <span>02</span>
-            <strong>4-Layer Anti-Fraud</strong>
-            <small>Face · flag · escrow · deposit</small>
-          </div>
-          <div>
-            <span>03</span>
-            <strong>Fan Club Priority</strong>
-            <small>Lv4 → Lv3 · same level FCFS</small>
-          </div>
-          <div>
-            <span>04</span>
-            <strong>Liveness &amp; Backup</strong>
-            <small>1 face = 1 identity</small>
-          </div>
-        </section>
       </main>
     </div>
   );
@@ -6885,35 +6860,20 @@ export default function App() {
     return true;
   }
 
-  async function continueDemo() {
+  async function continueDemo(party: AccountRole) {
+    if (demoBusy) return;
     setDemoBusy(true);
     setDemoError("");
-    setProfile(null);
-    try {
-      await api.enterDemo("seller");
-      setScreen("arrival");
-      showNotice("Shared demo · Demo seller");
-    } catch (caught) {
-      setDemoError(caught instanceof Error ? caught.message : "Could not open the shared demo");
-      showNotice(caught instanceof Error ? caught.message : "Could not open the shared demo");
-    } finally {
-      setDemoBusy(false);
-    }
-  }
-
-  async function switchDemoParty(party: AccountRole) {
-    if (role === party || demoBusy) return;
-    setDemoBusy(true);
     setProfile(null);
     try {
       await api.enterDemo(party);
       setScreen(homeFor(party));
       showNotice(
-        party === "gate_staff" ? "Demo gate staff" : party === "seller" ? "Demo seller" : "Demo buyer",
+        party === "gate_staff" ? "Venue kiosk" : party === "seller" ? "Demo seller" : "Demo buyer",
       );
     } catch (caught) {
-      if (session?.user.id) void refreshLive(session.user.id);
-      showNotice(caught instanceof Error ? caught.message : "Could not switch demo party");
+      setDemoError(caught instanceof Error ? caught.message : "Could not open this live account");
+      showNotice(caught instanceof Error ? caught.message : "Could not open this live account");
     } finally {
       setDemoBusy(false);
     }
@@ -6948,20 +6908,6 @@ export default function App() {
           : { ...featuredEvent, name: search, soldOut: false }),
     );
     setScreen("event");
-  }
-
-  function startMeetupDemo() {
-    const listing = withListingPrice(resaleListings[2], featuredEvent);
-    setActiveEvent(featuredEvent);
-    setSelectedListing(listing);
-    setHandover({
-      pass: buyerPassFromListing(listing, featuredEvent),
-      price: listing.price,
-      role: "buyer",
-      counterpart: listing.seller,
-      returnTo: "cover",
-    });
-    setScreen("handover");
   }
 
   const selectedPayment =
@@ -7034,10 +6980,7 @@ export default function App() {
               setAuthReturn("cover");
               setScreen("auth");
             }}
-            onContinueDemo={() => {
-              if (!demoBusy) void continueDemo();
-            }}
-            onPathC={startMeetupDemo}
+            onEnterDemo={(party) => void continueDemo(party)}
             demoBusy={demoBusy}
             demoError={demoError}
           />
@@ -7586,14 +7529,6 @@ export default function App() {
           <div className="toast" role="status">
             {notice}
           </div>
-        )}
-        {profile?.is_demo && (
-          <DemoSwitcher
-            current={profile.role}
-            busy={demoBusy}
-            onSwitch={(party) => void switchDemoParty(party)}
-            onLeave={() => void leaveDemo()}
-          />
         )}
     </div>
   );

@@ -208,47 +208,6 @@ export function LoadingBlock({ label = "Loading…" }: { label?: string }) {
   );
 }
 
-export function DemoSwitcher({
-  current,
-  busy,
-  onSwitch,
-  onLeave,
-}: {
-  current: "seller" | "buyer" | "gate_staff";
-  busy?: boolean;
-  onSwitch: (party: "seller" | "buyer" | "gate_staff") => void;
-  onLeave: () => void;
-}) {
-  return (
-    <div className="demo-switcher">
-      <span>LIVE DEMO ACCOUNTS · MAIN DATABASE</span>
-      <div>
-        {(
-          [
-            ["seller", "Demo seller"],
-            ["buyer", "Demo buyer"],
-            ["gate_staff", "Venue kiosk"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            disabled={busy}
-            aria-pressed={current === id}
-            className={current === id ? "is-on" : ""}
-            onClick={() => onSwitch(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <button type="button" className="demo-leave" onClick={onLeave}>
-        Leave demo
-      </button>
-    </div>
-  );
-}
-
 export function AppHeader({
   links,
   accountLabel = "Account",
