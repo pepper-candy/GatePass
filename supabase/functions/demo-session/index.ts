@@ -39,12 +39,32 @@ Deno.serve(async (req) => {
       type: "magiclink",
       email,
     });
-    if (error || !data?.properties?.hashed_token) {
+    const hashedToken = data?.properties?.hashed_token;
+    const emailOtp = data?.properties?.email_otp;
+    if (error || (!hashedToken && !emailOtp)) {
       return json({ error: error?.message ?? "Could not start the shared demo" }, 400);
     }
 
+    let session = null;
+    let verifyError: string | undefined;
+
+    if (hashedToken) {
+      const hashed = await admin.auth.verifyOtp({ type: "magiclink", token_hash: hashedToken });
+      session = hashed.data.session ?? null;
+      verifyError = hashed.error?.message;
+    }
+    if (!session && emailOtp) {
+      const otp = await admin.auth.verifyOtp({ type: "magiclink", email, token: emailOtp });
+      session = otp.data.session ?? null;
+      verifyError = otp.error?.message ?? verifyError;
+    }
+    if (!session) {
+      return json({ error: verifyError ?? "Could not start the shared demo" }, 400);
+    }
+
     return json({
-      hashed_token: data.properties.hashed_token,
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
       party,
       email,
     });

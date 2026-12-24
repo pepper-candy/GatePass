@@ -272,12 +272,28 @@ export async function enterDemo(party: AccountRole) {
         : raw,
     );
   }
-  const payload = data as { hashed_token?: string; error?: string };
-  if (payload?.error || !payload?.hashed_token) {
-    throw new Error(payload?.error || "Could not open the shared demo");
+  const payload = data as {
+    access_token?: string;
+    refresh_token?: string;
+    hashed_token?: string;
+    error?: string;
+  };
+  if (payload?.error) {
+    throw new Error(payload.error);
+  }
+  if (payload?.access_token && payload?.refresh_token) {
+    const sessioned = await supabase.auth.setSession({
+      access_token: payload.access_token,
+      refresh_token: payload.refresh_token,
+    });
+    if (sessioned.error) throw new Error(asError(sessioned.error, "Could not enter the shared demo"));
+    return sessioned.data;
+  }
+  if (!payload?.hashed_token) {
+    throw new Error("Could not open the shared demo");
   }
   const verified = await supabase.auth.verifyOtp({
-    type: "email",
+    type: "magiclink",
     token_hash: payload.hashed_token,
   });
   if (verified.error) throw new Error(asError(verified.error, "Could not enter the shared demo"));
