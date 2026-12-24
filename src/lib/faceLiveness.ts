@@ -7,6 +7,12 @@ const WASM_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/w
 
 let landmarker: FaceLandmarker | null = null;
 let loading: Promise<FaceLandmarker> | null = null;
+let lastTimestamp = 0;
+let frameCanvas: HTMLCanvasElement | null = null;
+
+function emptyResult(): FaceLandmarkerResult {
+  return { faceLandmarks: [], faceBlendshapes: [], facialTransformationMatrixes: [] };
+}
 
 export async function loadFaceLandmarker() {
   if (landmarker) return landmarker;
@@ -36,9 +42,27 @@ export async function loadFaceLandmarker() {
   return landmarker;
 }
 
-export function detectFaces(video: HTMLVideoElement, timestamp: number) {
+export function videoHasFrame(video: HTMLVideoElement) {
+  return video.readyState >= 2 && video.videoWidth >= 2 && video.videoHeight >= 2;
+}
+
+export function detectFaces(video: HTMLVideoElement, _timestamp?: number) {
   if (!landmarker) throw new Error("Face landmarker is not ready");
-  return landmarker.detectForVideo(video, timestamp);
+  if (!videoHasFrame(video)) return emptyResult();
+  if (!frameCanvas) frameCanvas = document.createElement("canvas");
+  const width = video.videoWidth;
+  const height = video.videoHeight;
+  if (frameCanvas.width !== width) frameCanvas.width = width;
+  if (frameCanvas.height !== height) frameCanvas.height = height;
+  const ctx = frameCanvas.getContext("2d");
+  if (!ctx) return emptyResult();
+  ctx.drawImage(video, 0, 0, width, height);
+  lastTimestamp = Math.max(lastTimestamp + 1, Math.floor(performance.now()));
+  try {
+    return landmarker.detectForVideo(frameCanvas, lastTimestamp);
+  } catch {
+    return emptyResult();
+  }
 }
 
 export function faceCount(result: FaceLandmarkerResult) {

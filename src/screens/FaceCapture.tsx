@@ -11,6 +11,7 @@ import {
   faceInsideGuide,
   loadFaceLandmarker,
   meanRgb,
+  videoHasFrame,
   shuffledRgb,
   yawDegrees,
 } from "../lib/faceLiveness";
@@ -69,8 +70,16 @@ export function FaceCapture({
           return;
         }
         streamRef.current = stream;
-        if (videoRef.current) videoRef.current.srcObject = stream;
-        setCameraReady(true);
+        const video = videoRef.current;
+        if (video) {
+          video.srcObject = stream;
+          const markReady = () => {
+            if (!cancelled && videoHasFrame(video)) setCameraReady(true);
+          };
+          video.addEventListener("loadeddata", markReady);
+          video.addEventListener("playing", markReady);
+          void video.play().then(markReady).catch(() => undefined);
+        }
       })
       .catch(() => {
         if (!cancelled) setCameraBlocked(true);
@@ -148,13 +157,24 @@ export function FaceCapture({
     setPrompt("Look at the phone.");
     try {
       await loadFaceLandmarker();
+      const frameWait = Date.now();
+      while (!videoHasFrame(videoRef.current) && Date.now() - frameWait < 2500) {
+        await wait(80);
+      }
+      if (!videoHasFrame(videoRef.current)) {
+        throw new Error("The camera is on, but no frame was ready. Try Start face check again.");
+      }
       const startStill = await snapJpeg();
       let blinked = false;
       let turned = false;
       let returned = false;
       const turnStarted = Date.now();
       while (Date.now() - turnStarted < 12000) {
-        const result = detectFaces(videoRef.current, performance.now());
+        if (!videoHasFrame(videoRef.current)) {
+          await wait(80);
+          continue;
+        }
+        const result = detectFaces(videoRef.current);
         const count = faceCount(result);
         if (count !== 1 || !faceInsideGuide(result)) {
           setPrompt("Keep one face inside the oval.");
@@ -195,7 +215,7 @@ export function FaceCapture({
         setFlashColor(color);
         await wait(FLASH_MS);
         const box = (() => {
-          const detected = detectFaces(videoRef.current!, performance.now());
+          const detected = detectFaces(videoRef.current!);
           return faceBox(detected, videoRef.current!.videoWidth || 320, videoRef.current!.videoHeight || 240);
         })();
         if (!box) {
@@ -220,7 +240,7 @@ export function FaceCapture({
         return;
       }
 
-      const detected = detectFaces(videoRef.current, performance.now());
+      const detected = detectFaces(videoRef.current);
       if (faceCount(detected) !== 1) {
         await finishFail("Exactly one face is required.", {
           start: startStill,
@@ -245,7 +265,12 @@ export function FaceCapture({
       void uploadStills("pass", "camera", { start: startStill, flash: flashStill, result: resultStill });
       onCaptured(payload);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Face check failed");
+      const raw = caught instanceof Error ? caught.message : "Face check failed";
+      setError(
+        /ROI|CalculatorGraph|RET_CHECK|ImageToTensor/i.test(raw)
+          ? "The camera frame was empty. Keep the camera on and tap Start face check again."
+          : raw,
+      );
     } finally {
       setRunning(false);
       setBusy(false);
