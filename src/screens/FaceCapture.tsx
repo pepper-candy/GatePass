@@ -86,7 +86,7 @@ export function FaceCapture({
         Prototype only: a derived reference is stored, not production biometrics. No HKID.
       </p>
 
-      <label className="register-consent mt-3 !text-[#d7e4e1]">
+      <label className="register-consent register-consent--on-navy mt-3">
         <input type="checkbox" checked={consent} onChange={(event) => onConsent(event.target.checked)} />
         <span className="register-consent-box">{consent && <CheckIcon />}</span>
         <span>

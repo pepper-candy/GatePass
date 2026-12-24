@@ -44,8 +44,7 @@ On a phone browser on the same network, the app fills the screen.
 ## Supabase migration
 
 1. Open the Supabase dashboard → SQL Editor.
-2. Paste and run `supabase/migrations/20241224120000_init.sql`.
-3. Paste and run `supabase/migrations/20241224140000_roles_and_demo.sql`.
+2. Paste and run every file in `supabase/migrations/` in filename order.
 
 That creates tables, Row Level Security, RPCs, and immutable `profiles.role` / `is_demo`. The three shared demo users are created on first cover demo entrance, not by this SQL.
 

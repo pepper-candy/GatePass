@@ -4733,6 +4733,17 @@
   cursor: pointer;
 }
 
+.register-consent--on-navy {
+  border-color: rgba(169, 188, 192, 0.35);
+  color: #d7e4e1;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.register-consent--on-navy .register-consent-box {
+  border-color: rgba(169, 188, 192, 0.55);
+  background: rgba(7, 24, 46, 0.55);
+}
+
 .register-consent input {
   position: absolute;
   opacity: 0;
