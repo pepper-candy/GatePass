@@ -5131,6 +5131,104 @@
   color: var(--mint) !important;
 }
 
+/* Cover on phones: compact rows, so every way in fits on the first screen */
+@media (max-width: 767.98px) {
+  .cover-main {
+    min-height: 100svh;
+  }
+
+  .cover-top > span {
+    font-size: 10px;
+  }
+
+  .cover-layout {
+    margin-top: 16px;
+  }
+
+  .cover-hero {
+    padding: 20px 18px;
+  }
+
+  .cover-index {
+    font-size: 10px;
+  }
+
+  .cover-hero h1 {
+    margin: 16px 0 12px;
+    font-size: 44px;
+  }
+
+  .cover-hero h1 small {
+    margin-top: 12px;
+  }
+
+  .cover-hero p {
+    max-width: 44ch;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .cover-disclaimer {
+    border-radius: 12px;
+    font-size: 10px;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+  }
+
+  .demo-paths {
+    grid-template-columns: 1fr;
+  }
+
+  .demo-paths button:not(.cover-admin) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 14px;
+    align-items: center;
+    min-height: 0;
+    padding: 13px 14px;
+  }
+
+  .demo-paths button > span,
+  .demo-paths button > strong,
+  .demo-paths button > p {
+    grid-column: 1;
+  }
+
+  .demo-paths button > span {
+    font-size: 9px;
+  }
+
+  .demo-paths button > strong {
+    min-height: 0;
+    margin-top: 6px;
+    font-size: 16px;
+    line-height: 1.15;
+  }
+
+  .demo-paths button p {
+    min-height: 0;
+    margin: 4px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .demo-paths button i {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+    gap: 6px;
+    margin: 0;
+    font-size: 12px;
+  }
+
+  .demo-paths .cover-admin {
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 0;
+    font-size: 11px !important;
+  }
+}
+
 .demo-switcher {
   position: sticky;
   z-index: 30;
