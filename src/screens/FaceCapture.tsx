@@ -48,6 +48,7 @@ export function FaceCapture({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const [streamOn, setStreamOn] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraBlocked, setCameraBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,6 +63,7 @@ export function FaceCapture({
     let cancelled = false;
     setCameraBlocked(false);
     setCameraReady(false);
+    setStreamOn(false);
     navigator.mediaDevices
       ?.getUserMedia({ video: { facingMode: "user", width: 640, height: 480 }, audio: false })
       .then((stream) => {
@@ -70,16 +72,7 @@ export function FaceCapture({
           return;
         }
         streamRef.current = stream;
-        const video = videoRef.current;
-        if (video) {
-          video.srcObject = stream;
-          const markReady = () => {
-            if (!cancelled && videoHasFrame(video)) setCameraReady(true);
-          };
-          video.addEventListener("loadeddata", markReady);
-          video.addEventListener("playing", markReady);
-          void video.play().then(markReady).catch(() => undefined);
-        }
+        setStreamOn(true);
       })
       .catch(() => {
         if (!cancelled) setCameraBlocked(true);
@@ -90,6 +83,23 @@ export function FaceCapture({
       streamRef.current = null;
     };
   }, [consent]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!consent || !video || !stream) return;
+    video.srcObject = stream;
+    const markReady = () => setCameraReady(true);
+    video.addEventListener("loadeddata", markReady);
+    video.addEventListener("playing", markReady);
+    void video.play().then(markReady).catch(() => undefined);
+    const fallback = window.setTimeout(markReady, 600);
+    return () => {
+      video.removeEventListener("loadeddata", markReady);
+      video.removeEventListener("playing", markReady);
+      window.clearTimeout(fallback);
+    };
+  }, [consent, streamOn]);
 
   function snapJpeg(overlay?: string) {
     const video = videoRef.current;
@@ -320,17 +330,14 @@ export function FaceCapture({
               <span className="camera-live">
                 <i /> {cameraReady ? "LIVE" : cameraBlocked ? "BLOCKED" : "WAIT"}
               </span>
-              {cameraReady ? (
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-              ) : (
-                <UserIcon />
-              )}
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className={`absolute inset-0 h-full w-full object-cover ${cameraReady ? "" : "opacity-0"}`}
+              />
+              {!cameraReady && <UserIcon />}
               {flashColor && (
                 <span
                   className="face-flash"
@@ -363,7 +370,7 @@ export function FaceCapture({
           <div className={`mt-3 grid gap-1.5 ${isDemo ? "grid-cols-2" : "grid-cols-1"}`}>
             <button
               type="button"
-              disabled={!cameraReady || busy}
+              disabled={(!streamOn && !cameraReady) || busy || cameraBlocked}
               onClick={() => void runCheck()}
               className="rounded-[3px] bg-[#4df5bf] py-2 text-[8px] font-bold text-[#07182e] disabled:bg-[#173552] disabled:text-[#a9bcc0]"
             >
