@@ -5220,6 +5220,10 @@
     font-size: 12px;
   }
 
+  .demo-paths .cover-enter {
+    display: none;
+  }
+
   .demo-paths .cover-admin {
     align-items: center;
     justify-content: center;

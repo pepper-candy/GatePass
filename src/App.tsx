@@ -3394,19 +3394,25 @@ function CoverScreen({
               <span>LIVE ACCOUNT</span>
               <strong>Demo seller</strong>
               <p>Fan app as the shared seller. Writes to the live database.</p>
-              {demoBusy && <i>Opening…</i>}
+              <i className={demoBusy ? undefined : "cover-enter"}>
+                {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
+              </i>
             </button>
             <button disabled={demoBusy} onClick={() => onEnterDemo("buyer")}>
               <span>LIVE ACCOUNT</span>
               <strong>Demo buyer</strong>
               <p>Fan app as the shared buyer. Same live tickets and listings.</p>
-              {demoBusy && <i>Opening…</i>}
+              <i className={demoBusy ? undefined : "cover-enter"}>
+                {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
+              </i>
             </button>
             <button disabled={demoBusy} onClick={() => onEnterDemo("gate_staff")}>
               <span>VENUE</span>
               <strong>Kiosk</strong>
               <p>Gate check screen for the venue. Scans write to live history.</p>
-              {demoBusy && <i>Opening…</i>}
+              <i className={demoBusy ? undefined : "cover-enter"}>
+                {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
+              </i>
             </button>
             <button className="cover-signin" onClick={onSignIn}>
               <span>YOUR ACCOUNT</span>
