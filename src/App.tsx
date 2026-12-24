@@ -1829,14 +1829,14 @@ function ResaleBrowseScreen({
           <img src={event.photo} alt="" />
         </section>
 
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="market-aside mt-2 flex items-center justify-between gap-2">
           <span className="font-['Space_Grotesk'] text-[6.5px] font-bold tracking-[0.1em] text-[#6b7b78]">
             CONCERT POLICY
           </span>
           <BackupPolicyBadge enabled={event.backupFaceEntry} />
         </div>
 
-        <div className="policy-strip">
+        <div className="market-aside policy-strip">
           <div>
             <FaceScanIcon />
             <span>
@@ -1852,7 +1852,7 @@ function ResaleBrowseScreen({
             </span>
           </div>
         </div>
-        <div className="mt-[7px] grid grid-cols-3 divide-x divide-[#e1e8e6] border border-[#d5dfdd] bg-white">
+        <div className="market-aside mt-[7px] grid grid-cols-3 divide-x divide-[#e1e8e6] border border-[#d5dfdd] bg-white">
           {[
             ["HK$0 SELLER FEE", `HK$${SELLER_FEE}`],
             ["HK$30 BUYER FEE", `HK$${BUYER_HANDLING_FEE} / ticket`],
@@ -1868,7 +1868,7 @@ function ResaleBrowseScreen({
         </div>
 
         <button
-          className="mt-2.5 flex w-full items-center gap-3 rounded-[3px_3px_14px_3px] bg-[#07182e] p-3 text-left text-white transition-transform active:scale-[0.99]"
+          className="market-aside mt-2.5 flex w-full items-center gap-3 rounded-[3px_3px_14px_3px] bg-[#07182e] p-3 text-left text-white transition-transform active:scale-[0.99]"
           onClick={() => setQueueOpen(true)}
         >
           <span
@@ -2179,7 +2179,7 @@ function ListingDetailScreen({
   return (
     <div className="screen resale-screen">
       <FlowHeader title="Seat details" onBack={onBack} onHome={onHome} />
-      <main className="detail-main">
+      <main className="detail-main detail-main--seat">
         <p className="eyebrow">
           {event.name} · {event.date}
         </p>
@@ -3778,7 +3778,7 @@ function OwnedResaleScreen({
           <br />
           to resell.
         </h1>
-        <p className="mt-2.5 max-w-[325px] text-[9px] leading-[1.5] text-[#637370]">
+        <p className="mt-2.5 max-w-[325px] text-[9px] leading-[1.5] text-[#637370] md:max-w-[440px]">
           Only face-bound passes registered to you appear here. GatePass locks your ownership token
           and pauses the venue gate flag before anything is listed.
         </p>
@@ -3798,7 +3798,7 @@ function OwnedResaleScreen({
           </span>
         </div>
 
-        <div className="mt-4 grid gap-2.5">
+        <div className="mt-4 grid gap-2.5 md:grid-cols-2 min-[68.75rem]:grid-cols-3">
           {eligiblePasses.map((pass) => (
             <button
               className="grid min-h-[132px] grid-cols-[92px_1fr] overflow-hidden rounded-[3px_3px_16px_3px] border border-[#d3dedd] bg-white text-left transition-colors hover:border-[#4c8b79]"
@@ -3837,7 +3837,7 @@ function OwnedResaleScreen({
             </button>
           ))}
           {eligiblePasses.length === 0 && (
-            <div className="rounded-[3px_3px_16px_3px] border border-dashed border-[#b9c8c4] bg-white px-6 py-9 text-center">
+            <div className="rounded-[3px_3px_16px_3px] border border-dashed border-[#b9c8c4] bg-white px-6 py-9 text-center md:col-span-full">
               <LockIcon className="mx-auto h-7 w-7 text-[#71827d]" />
               <strong className="mt-3 block font-['Space_Grotesk'] text-[14px] text-[#07182e]">
                 No registered pass for this show
@@ -7233,7 +7233,7 @@ export default function App() {
           />
         )}
         {screen === "listingStatus" && selectedPayment && session && (
-          <div className="absolute inset-x-0 bottom-3 z-20 px-3">
+          <div className="payment-dock absolute inset-x-0 bottom-3 z-20 px-3">
             <PaymentStateCard
               payment={selectedPayment}
               role={selectedPayment.seller_id === session.user.id ? "seller" : "buyer"}
@@ -7254,7 +7254,7 @@ export default function App() {
           </div>
         )}
         {screen === "pass" && selectedPayment && session && (
-          <div className="pointer-events-auto absolute inset-x-0 bottom-3 z-20 max-h-[28%] overflow-auto px-3">
+          <div className="payment-dock pointer-events-auto absolute inset-x-0 bottom-3 z-20 max-h-[28%] overflow-auto px-3">
             <PaymentStateCard
               payment={selectedPayment}
               role={selectedPayment.seller_id === session.user.id ? "seller" : "buyer"}

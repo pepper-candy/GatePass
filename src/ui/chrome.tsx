@@ -194,7 +194,7 @@ export function StatusBanner({
         ? "border-[#9adbc6] bg-[#edfff9] text-[#1f7a60]"
         : "border-[#d5dfdd] bg-white text-[#536963]";
   return (
-    <p className={`mt-2 rounded-[3px_3px_12px_3px] border px-3 py-2 text-[8px] leading-[1.45] ${palette}`}>
+    <p className={`status-banner mt-2 rounded-[3px_3px_12px_3px] border px-3 py-2 text-[8px] leading-[1.45] ${palette}`}>
       {children}
     </p>
   );

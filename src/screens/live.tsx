@@ -109,14 +109,14 @@ export function AuthScreen({
   return (
     <div className="screen register-screen">
       <LiveFlowHeader title={mode === "in" ? "Sign in" : "Create account"} onBack={onBack} onHome={onBack} />
-      <main className="px-4 pb-8 pt-5">
+      <main className="auth-main px-4 pb-8 pt-5">
         <p className="font-['Space_Grotesk'] text-[8px] font-bold tracking-[0.12em] text-[#477069]">
           VENUE-SIDE · GATEPASS ACCOUNT
         </p>
         <h1 className="mt-1.5 font-['Space_Grotesk'] text-[29px] font-semibold leading-[1.02] tracking-[-0.045em] text-[#07182e]">
           {mode === "in" ? "Sign in to GatePass." : "Create a normal account."}
         </h1>
-        <p className="mt-2.5 max-w-[335px] text-[9px] leading-[1.5] text-[#637370]">
+        <p className="mt-2.5 max-w-[335px] text-[9px] leading-[1.5] text-[#637370] md:max-w-[440px]">
           Sign up as a seller or a buyer. That role stays on this account. Admin is login-only and
           never created here. Cover Demo seller, Demo buyer, and Kiosk are shared live accounts.
         </p>
@@ -388,12 +388,12 @@ export function LiveRegisterScreen({
           <br />
           Bind your face.
         </h1>
-        <p className="mt-2.5 max-w-[335px] text-[9px] leading-[1.5] text-[#637370]">
+        <p className="mt-2.5 max-w-[335px] text-[9px] leading-[1.5] text-[#637370] md:max-w-[440px]">
           Register your already-bought ticket from Cityline, URBTIX, HKTIX, or anywhere else. GatePass
           is venue-side and does not call those platforms.
         </p>
 
-        <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:px-0">
           {events.map((event) => {
             const active = event.name === eventName;
             return (
@@ -402,7 +402,7 @@ export function LiveRegisterScreen({
                 type="button"
                 aria-pressed={active}
                 onClick={() => applyEvent(event)}
-                className={`w-[118px] shrink-0 rounded-[3px_3px_12px_3px] border p-2.5 text-left ${
+                className={`w-[118px] shrink-0 rounded-[3px_3px_12px_3px] border p-2.5 text-left md:w-auto ${
                   active ? "border-[#07182e] bg-[#07182e] text-white" : "border-[#d5dfdd] bg-white"
                 }`}
               >
@@ -415,7 +415,7 @@ export function LiveRegisterScreen({
           })}
         </div>
 
-        <form className="mt-4 grid gap-2" onSubmit={submit}>
+        <form className="register-form mt-4 grid gap-2" onSubmit={submit}>
           <Field label="EVENT" value={eventName} onChange={setEventName} required />
           <Field label="VENUE" value={venue} onChange={setVenue} required />
           <label className="grid gap-1 text-[8px] font-bold text-[#477069]">
@@ -428,7 +428,7 @@ export function LiveRegisterScreen({
               onChange={(event) => setStartsAt(event.target.value)}
             />
           </label>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="register-seat grid grid-cols-3 gap-1.5">
             <Field label="SECTION" value={section} onChange={setSection} required />
             <Field label="ROW" value={row} onChange={setRow} />
             <Field label="SEAT" value={seat} onChange={setSeat} />
@@ -785,7 +785,7 @@ export function LiveHandoverScreen({
   return (
     <div className="screen bind-screen">
       <LiveFlowHeader title="Live face check" onBack={onBack} onHome={onHome} />
-      <main className="px-4 pb-8 pt-5">
+      <main className="handover-main px-4 pb-8 pt-5">
         <p className="font-['Space_Grotesk'] text-[8px] font-bold tracking-[0.12em] text-[#477069]">
           {timed ? "15-MINUTE LIVE WINDOW" : "DUAL FACE CHECK"}
         </p>
@@ -973,7 +973,7 @@ export function LiveGateScreen({
       ) : (
         <LiveFlowHeader title="Venue kiosk" onBack={onBack} onHome={onHome} />
       )}
-      <main className="gate-main">
+      <main className="gate-main gate-main--check">
         <div className={`gate-check${result && !admitted ? " is-reject" : ""}`}>
           {admitted ? <CheckIcon /> : result ? <AlertIcon /> : <FaceScanIcon />}
         </div>
@@ -994,34 +994,36 @@ export function LiveGateScreen({
             placeholder="GP1.ticket-id.token"
           />
         </label>
-        <FaceCapture
-          userId={userId}
-          subjectId={payload || "gate"}
-          isDemo={isDemo}
-          purpose="gate"
-          ticketId={parsedTicketId ?? undefined}
-          eventId={eventId}
-          kioskToken={kioskToken}
-          consent={consent}
-          onConsent={setConsent}
-          onCaptured={setCapture}
-          heading="Gate face check"
-        />
-        {capture && <StatusBanner tone="ok">Face capture saved as a derived reference.</StatusBanner>}
-        {error && <StatusBanner tone="error">{error}</StatusBanner>}
-        {reviewNotice && <StatusBanner>{reviewNotice}</StatusBanner>}
-        {result && (
-          <section className={`gate-panel${admitted ? "" : " is-backup"}`}>
-            <div className="gate-panel-head">
-              <span>SCAN RESULT</span>
-              <em>{result.result.toUpperCase()}</em>
-            </div>
-            <p className="gate-note">{result.reason}</p>
-          </section>
-        )}
-        <button className="wide-primary" disabled={busy} onClick={runCheck}>
-          {busy ? "Checking…" : "Run gate check"} <ArrowIcon />
-        </button>
+        <div className="gate-side">
+          <FaceCapture
+            userId={userId}
+            subjectId={payload || "gate"}
+            isDemo={isDemo}
+            purpose="gate"
+            ticketId={parsedTicketId ?? undefined}
+            eventId={eventId}
+            kioskToken={kioskToken}
+            consent={consent}
+            onConsent={setConsent}
+            onCaptured={setCapture}
+            heading="Gate face check"
+          />
+          {capture && <StatusBanner tone="ok">Face capture saved as a derived reference.</StatusBanner>}
+          {error && <StatusBanner tone="error">{error}</StatusBanner>}
+          {reviewNotice && <StatusBanner>{reviewNotice}</StatusBanner>}
+          {result && (
+            <section className={`gate-panel${admitted ? "" : " is-backup"}`}>
+              <div className="gate-panel-head">
+                <span>SCAN RESULT</span>
+                <em>{result.result.toUpperCase()}</em>
+              </div>
+              <p className="gate-note">{result.reason}</p>
+            </section>
+          )}
+          <button className="wide-primary" disabled={busy} onClick={runCheck}>
+            {busy ? "Checking…" : "Run gate check"} <ArrowIcon />
+          </button>
+        </div>
       </main>
     </div>
   );
@@ -1224,7 +1226,7 @@ export function TransferListScreen({
             <strong className="block font-['Space_Grotesk'] text-[13px]">No transfers yet</strong>
           </div>
         )}
-        <div className="mt-3 grid gap-2">
+        <div className="mt-3 grid gap-2 md:grid-cols-2">
           {mine.map((row) => {
             const selling = row.seller_id === userId;
             return (
@@ -1265,11 +1267,11 @@ export function GateHistoryScreen({
   return (
     <div className="screen gate-screen">
       <LiveFlowHeader title="Scan history" onBack={onBack} onHome={onHome} />
-      <main className="gate-main">
+      <main className="gate-main gate-main--history">
         <p className="eyebrow">Venue-side kiosk</p>
         <h1>Recorded scans.</h1>
         {scans.length === 0 && <StatusBanner>No scans recorded yet.</StatusBanner>}
-        <div className="mt-3 grid w-full gap-2">
+        <div className="mt-3 grid w-full gap-2 md:grid-cols-2">
           {scans.map((scan) => (
             <section key={scan.id} className="gate-panel text-left">
               <div className="gate-panel-head">
