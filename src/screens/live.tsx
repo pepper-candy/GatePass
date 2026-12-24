@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { reviewSaveError } from "../lib/api";
 import type { FaceCaptureResult } from "../lib/face";
 import {
   BUYER_FEE_HKD,
@@ -300,8 +301,8 @@ export function LiveRegisterScreen({
           eventId: ticket.event_id,
           purpose: "bind",
         });
-      } catch {
-        setReviewNotice("Review snapshots could not be saved.");
+      } catch (uploadCaught) {
+        setReviewNotice(reviewSaveError(uploadCaught));
       }
       onRegistered(ticket);
     } catch (caught) {
@@ -311,8 +312,8 @@ export function LiveRegisterScreen({
           eventId: pendingBind.event_id,
           purpose: "bind",
         });
-      } catch {
-        setReviewNotice("Review snapshots could not be saved.");
+      } catch (uploadCaught) {
+        setReviewNotice(reviewSaveError(uploadCaught));
       }
       setError(caught instanceof Error ? caught.message : "Face bind failed");
     } finally {
@@ -558,8 +559,8 @@ export function LiveFaceBindScreen({
           eventId: next.event_id,
           purpose: "bind",
         });
-      } catch {
-        setReviewNotice("Review snapshots could not be saved.");
+      } catch (uploadCaught) {
+        setReviewNotice(reviewSaveError(uploadCaught));
       }
       onBound(next);
     } catch (caught) {
@@ -569,8 +570,8 @@ export function LiveFaceBindScreen({
           eventId: ticket.event_id,
           purpose: "bind",
         });
-      } catch {
-        setReviewNotice("Review snapshots could not be saved.");
+      } catch (uploadCaught) {
+        setReviewNotice(reviewSaveError(uploadCaught));
       }
       setError(caught instanceof Error ? caught.message : "Face bind failed");
     } finally {
@@ -743,8 +744,8 @@ export function LiveHandoverScreen({
           eventId: ticket.event_id,
           purpose,
         });
-      } catch {
-        setReviewNotice("Review snapshots could not be saved.");
+      } catch (uploadCaught) {
+        setReviewNotice(reviewSaveError(uploadCaught));
       }
       onChanged();
     } catch (caught) {
@@ -754,8 +755,8 @@ export function LiveHandoverScreen({
           eventId: ticket.event_id,
           purpose,
         });
-      } catch {
-        setReviewNotice("Review snapshots could not be saved.");
+      } catch (uploadCaught) {
+        setReviewNotice(reviewSaveError(uploadCaught));
       }
       setError(caught instanceof Error ? caught.message : "Face check failed");
       onChanged();
@@ -943,8 +944,8 @@ export function LiveGateScreen({
           purpose: "gate",
           kioskToken,
         });
-      } catch {
-        setReviewNotice("Review snapshots could not be saved.");
+      } catch (uploadCaught) {
+        setReviewNotice(reviewSaveError(uploadCaught));
       }
       onChecked?.();
     } catch (caught) {
@@ -955,8 +956,8 @@ export function LiveGateScreen({
           purpose: "gate",
           kioskToken,
         });
-      } catch {
-        setReviewNotice("Review snapshots could not be saved.");
+      } catch (uploadCaught) {
+        setReviewNotice(reviewSaveError(uploadCaught));
       }
       setError(caught instanceof Error ? caught.message : "Gate check failed");
     } finally {

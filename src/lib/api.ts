@@ -246,7 +246,9 @@ export async function createFaceReview(input: {
   if (input.kioskToken) payload.p_kiosk_token = input.kioskToken;
   const { data, error } = await supabase.rpc("gp_create_face_review", payload);
   if (error) throw new Error(asError(error, "Could not start a review record"));
-  return data as { id: string; r2_prefix: string };
+  const row = (typeof data === "string" ? JSON.parse(data) : data) as { id?: string; r2_prefix?: string } | null;
+  if (!row?.id) throw new Error("Could not start a review record");
+  return row as { id: string; r2_prefix: string };
 }
 
 export async function expireTransfer(transferId: string) {
@@ -532,6 +534,11 @@ export async function reviewUpload(input: {
     throw new Error(payload.error || "Could not upload review stills");
   }
   return payload as { key: string };
+}
+
+export function reviewSaveError(caught: unknown) {
+  const detail = caught instanceof Error ? caught.message.replace(/\s+/g, " ").slice(0, 140) : "";
+  return detail ? `Review snapshots could not be saved. ${detail}` : "Review snapshots could not be saved.";
 }
 
 export async function saveReviewStills(input: {

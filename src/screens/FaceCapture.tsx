@@ -58,6 +58,7 @@ export function FaceCapture({
   const [step, setStep] = useState<Step>("look");
   const [flashColor, setFlashColor] = useState<"r" | "g" | "b" | null>(null);
   const [prompt, setPrompt] = useState("Look at the phone.");
+  const uploadGen = useRef(0);
 
   useEffect(() => {
     if (!consent) return;
@@ -123,6 +124,7 @@ export function FaceCapture({
   }
 
   async function uploadFailStills(kind: FaceCaptureResult["kind"], stills: ReviewStills) {
+    const gen = ++uploadGen.current;
     try {
       await api.saveReviewStills({
         ticketId,
@@ -133,8 +135,9 @@ export function FaceCapture({
         kioskToken,
         stills,
       });
-    } catch {
-      setReviewNotice("Review snapshots could not be saved.");
+    } catch (caught) {
+      if (gen !== uploadGen.current) return;
+      setReviewNotice(api.reviewSaveError(caught));
     }
   }
 
@@ -153,6 +156,7 @@ export function FaceCapture({
     setRunning(true);
     setError("");
     setReviewNotice("");
+    uploadGen.current += 1;
     setStep("look");
     setPrompt("Look at the phone.");
     try {

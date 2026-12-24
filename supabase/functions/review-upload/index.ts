@@ -29,12 +29,13 @@ Deno.serve(async (req) => {
 
     const authHeader = req.headers.get("authorization") ?? "";
     const kioskToken = req.headers.get("x-kiosk-token")?.trim() ?? "";
-    const userClient = createClient(url, anon, {
-      global: { headers: { Authorization: authHeader } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: userData } = await userClient.auth.getUser();
+    const jwt = authHeader.replace(/^Bearer\s+/i, "").trim();
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    let userId: string | null = null;
+    if (jwt && jwt !== anon) {
+      const { data: userData } = await admin.auth.getUser(jwt);
+      userId = userData.user?.id ?? null;
+    }
 
     const { data: review, error } = await admin
       .from("face_reviews")
@@ -43,7 +44,6 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (error || !review) return json({ error: "Review not found" }, 404);
 
-    const userId = userData.user?.id ?? null;
     const ownerOk = Boolean(userId && review.user_id === userId);
     let kioskOk = false;
     if (kioskToken) {
