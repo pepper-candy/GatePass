@@ -24,6 +24,7 @@ import {
   CheckIcon,
   ClockIcon,
   FaceScanIcon,
+  AppHeader,
   LiveFlowHeader,
   LoadingBlock,
   LockIcon,
@@ -771,12 +772,16 @@ export function LiveGateScreen({
   onBack,
   onHome,
   onChecked,
+  onHistory,
+  onAccount,
 }: {
   userId: string;
   presetQr: string;
   onBack: () => void;
   onHome: () => void;
   onChecked?: () => void;
+  onHistory?: () => void;
+  onAccount?: () => void;
 }) {
   const [payload, setPayload] = useState(presetQr);
   const [consent, setConsent] = useState(false);
@@ -818,7 +823,11 @@ export function LiveGateScreen({
 
   return (
     <div className="screen gate-screen">
-      <LiveFlowHeader title="Venue kiosk" onBack={onBack} onHome={onHome} />
+      {onHistory && onAccount ? (
+        <AppHeader links={[{ label: "History", onClick: onHistory }]} onAccount={onAccount} />
+      ) : (
+        <LiveFlowHeader title="Venue kiosk" onBack={onBack} onHome={onHome} />
+      )}
       <main className="gate-main">
         <div className={`gate-check${result && !admitted ? " is-reject" : ""}`}>
           {admitted ? <CheckIcon /> : result ? <AlertIcon /> : <FaceScanIcon />}
@@ -1087,77 +1096,6 @@ export function GateHistoryScreen({
               <p className="gate-note">{scan.reason}</p>
             </section>
           ))}
-        </div>
-      </main>
-    </div>
-  );
-}
-
-export function SellerHomeScreen({
-  displayName,
-  onRegister,
-  onWallet,
-  onSell,
-}: {
-  displayName: string;
-  onRegister: () => void;
-  onWallet: () => void;
-  onSell: () => void;
-}) {
-  return (
-    <div className="screen arrival-screen">
-      <main className="arrival-main px-4 pt-6">
-        <p className="eyebrow">Seller · Venue-side</p>
-        <h1 className="font-['Space_Grotesk'] text-[28px] font-semibold leading-[1.05] text-[#07182e]">
-          Register your already-bought ticket.
-        </h1>
-        <p className="mt-2.5 max-w-[330px] text-[9px] leading-[1.5] text-[#637370]">
-          Hello {displayName}. Bind a face, list for resale, and complete the seller face check.
-          HK$0 seller fee. Payment held until 24 hours after the show.
-        </p>
-        <div className="mt-4 grid gap-2">
-          <button className="wide-primary" onClick={onRegister}>
-            Register ticket <ArrowIcon />
-          </button>
-          <button className="wallet-list-action" onClick={onWallet}>
-            Wallet · your passes
-          </button>
-          <button className="wallet-list-action" onClick={onSell}>
-            Sell · list a face-bound ticket
-          </button>
-        </div>
-      </main>
-    </div>
-  );
-}
-
-export function BuyerHomeScreen({
-  displayName,
-  onBuy,
-  onWallet,
-}: {
-  displayName: string;
-  onBuy: () => void;
-  onWallet: () => void;
-}) {
-  return (
-    <div className="screen arrival-screen">
-      <main className="arrival-main px-4 pt-6">
-        <p className="eyebrow">Buyer · Face-bound resale</p>
-        <h1 className="font-['Space_Grotesk'] text-[28px] font-semibold leading-[1.05] text-[#07182e]">
-          Buy a face-bound seat.
-        </h1>
-        <p className="mt-2.5 max-w-[330px] text-[9px] leading-[1.5] text-[#637370]">
-          Hello {displayName}. Browse other parties’ listings, pay the simulated HK$30 buyer fee, and
-          complete your live face check. Refunded if entry fails.
-        </p>
-        <div className="mt-4 grid gap-2">
-          <button className="wide-primary" onClick={onBuy}>
-            Browse listings <ArrowIcon />
-          </button>
-          <button className="wallet-list-action" onClick={onWallet}>
-            Wallet · tickets you own
-          </button>
         </div>
       </main>
     </div>

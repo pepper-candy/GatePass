@@ -33,9 +33,8 @@ export type GateScanRow = {
 };
 
 export function homeFor(role: AccountRole) {
-  if (role === "seller") return "sellerHome" as const;
-  if (role === "buyer") return "buyerHome" as const;
-  return "liveGate" as const;
+  if (role === "gate_staff") return "liveGate" as const;
+  return "arrival" as const;
 }
 
 export type EventRow = {

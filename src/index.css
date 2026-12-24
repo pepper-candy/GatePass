@@ -4943,46 +4943,12 @@
   padding: 2px 0 0;
 }
 
-.role-tabs {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 40;
-  display: flex;
-  gap: 2px;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-  background: rgba(7, 24, 46, 0.96);
-}
-
-.role-tabs button {
-  flex: 1;
-  border: 0;
-  background: transparent;
-  color: #8aa3a0;
-  border-radius: 8px;
-  padding: 8px 2px;
-  font:
-    700 7px/1 "Space Grotesk",
-    sans-serif;
-  letter-spacing: 0.04em;
-}
-
-.role-tabs button.is-on {
-  background: #0d2438;
-  color: #4df5bf;
-}
-
 .phone-shell {
   padding-bottom: 0;
 }
 
 .phone-shell:has(.demo-switcher) .screen {
   padding-top: 72px;
-}
-
-.phone-shell:has(.role-tabs) .screen {
-  padding-bottom: 52px;
 }
 
 @media (max-width: 680px) {

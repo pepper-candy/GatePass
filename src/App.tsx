@@ -21,7 +21,6 @@ import {
 import {
   AccountScreen,
   AuthScreen,
-  BuyerHomeScreen,
   GateHistoryScreen,
   LiveFaceBindScreen,
   LiveGateScreen,
@@ -31,10 +30,9 @@ import {
   LiveRegisterScreen,
   MissingConfigScreen,
   PaymentStateCard,
-  SellerHomeScreen,
   TransferListScreen,
 } from "./screens/live";
-import { DemoSwitcher, LoadingBlock, RoleTabBar, StatusBanner } from "./ui/chrome";
+import { DemoSwitcher, LoadingBlock, StatusBanner } from "./ui/chrome";
 
 type IconProps = { className?: string };
 
@@ -708,10 +706,12 @@ const ticketCaseInfo: Record<
 
 function EventHeader({
   onBack,
-  onNotice,
+  onSearch,
+  onProfile,
 }: {
   onBack: () => void;
-  onNotice: (message: string) => void;
+  onSearch: () => void;
+  onProfile: () => void;
 }) {
   return (
     <header className="event-header">
@@ -720,14 +720,10 @@ function EventHeader({
       </button>
       <TicketMark />
       <div className="event-actions">
-        <button className="icon-button" aria-label="Search" onClick={onBack}>
+        <button className="icon-button" aria-label="Search" onClick={onSearch}>
           <SearchIcon />
         </button>
-        <button
-          className="profile-button"
-          aria-label="Profile"
-          onClick={() => onNotice("Open Sign in from Home")}
-        >
+        <button className="profile-button" aria-label="Profile" onClick={onProfile}>
           <UserIcon />
         </button>
       </div>
@@ -744,6 +740,7 @@ function EventScreen({
   onSellResale,
   onRegister,
   onSelectEvent,
+  onProfile,
 }: {
   event: EventData;
   heldCount: number;
@@ -753,10 +750,11 @@ function EventScreen({
   onSellResale: () => void;
   onRegister: () => void;
   onSelectEvent: (event: EventData) => void;
+  onProfile: () => void;
 }) {
   return (
     <div className="screen event-screen">
-      <EventHeader onBack={onBack} onNotice={onNotice} />
+      <EventHeader onBack={onBack} onSearch={onBack} onProfile={onProfile} />
       <main className="event-main">
         <p className="breadcrumb">HOME / LIVE MUSIC / HONG KONG</p>
 
@@ -6468,95 +6466,44 @@ type Screen =
   | "liveHandover"
   | "liveGate"
   | "liveBind"
-  | "sellerHome"
-  | "buyerHome"
   | "account"
   | "transfers"
   | "gateHistory";
 
 const PUBLIC_SCREENS: Screen[] = ["cover", "auth", "handover"];
 
+const FIGMA_WALKTHROUGH: Screen[] = [
+  "arrival",
+  "event",
+  "benefits",
+  "credit",
+  "volunteer",
+  "attendPoap",
+  "bind",
+  "handover",
+  "transfer",
+  "gate",
+];
+
 function screensFor(role: AccountRole): Screen[] {
-  if (role === "seller") {
-    return [
-      "sellerHome",
-      "register",
-      "liveBind",
-      "wallet",
-      "pass",
-      "ownedResale",
-      "resaleVerify",
-      "sell",
-      "listingStatus",
-      "transfers",
-      "liveHandover",
-      "account",
-      "event",
-    ];
-  }
-  if (role === "buyer") {
-    return [
-      "buyerHome",
-      "event",
-      "resale",
-      "detail",
-      "pay",
-      "wallet",
-      "pass",
-      "transfers",
-      "liveHandover",
-      "account",
-    ];
-  }
-  return ["liveGate", "gateHistory", "account"];
-}
-
-function tabsFor(role: AccountRole) {
-  if (role === "seller") {
-    return [
-      { id: "home", label: "Home" },
-      { id: "register", label: "Register" },
-      { id: "wallet", label: "Wallet" },
-      { id: "sell", label: "Sell" },
-      { id: "transfers", label: "Transfers" },
-      { id: "account", label: "Account" },
-    ];
-  }
-  if (role === "buyer") {
-    return [
-      { id: "home", label: "Home" },
-      { id: "buy", label: "Buy" },
-      { id: "wallet", label: "Wallet" },
-      { id: "transfers", label: "Transfers" },
-      { id: "account", label: "Account" },
-    ];
-  }
-  return [
-    { id: "gate", label: "Gate" },
-    { id: "history", label: "History" },
-    { id: "account", label: "Account" },
+  if (role === "gate_staff") return ["liveGate", "gateHistory", "account"];
+  const live: Screen[] = [
+    "register",
+    "liveBind",
+    "wallet",
+    "pass",
+    "ownedResale",
+    "resaleVerify",
+    "sell",
+    "listingStatus",
+    "transfers",
+    "liveHandover",
+    "account",
+    "resale",
+    "detail",
+    "pay",
   ];
-}
-
-function tabForScreen(screen: Screen, role: AccountRole) {
-  if (screen === "account") return "account";
-  if (role === "seller") {
-    if (screen === "register" || screen === "liveBind") return "register";
-    if (screen === "wallet" || screen === "pass") return "wallet";
-    if (screen === "ownedResale" || screen === "resaleVerify" || screen === "sell" || screen === "listingStatus") {
-      return "sell";
-    }
-    if (screen === "transfers" || screen === "liveHandover") return "transfers";
-    return "home";
-  }
-  if (role === "buyer") {
-    if (screen === "resale" || screen === "detail" || screen === "pay" || screen === "event") return "buy";
-    if (screen === "wallet" || screen === "pass") return "wallet";
-    if (screen === "transfers" || screen === "liveHandover") return "transfers";
-    return "home";
-  }
-  if (screen === "gateHistory") return "history";
-  return "gate";
+  return [...FIGMA_WALKTHROUGH, ...live];
 }
 
 type LayerTarget = "register" | "resale" | "benefits" | "bind";
@@ -7009,7 +6956,7 @@ export default function App() {
     setProfile(null);
     try {
       await api.enterDemo("seller");
-      setScreen("sellerHome");
+      setScreen("arrival");
       showNotice("Shared demo · Demo seller");
     } catch (caught) {
       setDemoError(caught instanceof Error ? caught.message : "Could not open the shared demo");
@@ -7041,28 +6988,6 @@ export default function App() {
     await api.signOut();
     setScreen("cover");
     showNotice("Left demo");
-  }
-
-  function selectRoleTab(id: string) {
-    if (!role) return;
-    if (id === "home") setScreen(homeFor(role));
-    else if (id === "register") openRegister(featuredEvent.name, "register");
-    else if (id === "wallet") {
-      setWalletTab("Active");
-      setScreen("wallet");
-    } else if (id === "sell") {
-      setResaleFilter(null);
-      setScreen("ownedResale");
-    } else if (id === "buy") {
-      setResaleFilter(null);
-      setScreen("resale");
-    } else if (id === "transfers") setScreen("transfers");
-    else if (id === "account") setScreen("account");
-    else if (id === "gate") setScreen("liveGate");
-    else if (id === "history") {
-      void refreshLive();
-      setScreen("gateHistory");
-    }
   }
 
   function openRegister(eventName: string, returnTo: Screen) {
@@ -7201,34 +7126,7 @@ export default function App() {
             onBack={() => setScreen("cover")}
             onSignedIn={() => {
               showNotice("Signed in");
-              setScreen(authReturn);
-            }}
-          />
-        )}
-        {screen === "sellerHome" && (
-          <SellerHomeScreen
-            displayName={profile?.display_name || "Seller"}
-            onRegister={() => openRegister(featuredEvent.name, "sellerHome")}
-            onWallet={() => {
-              setWalletTab("Active");
-              setScreen("wallet");
-            }}
-            onSell={() => {
-              setResaleFilter(null);
-              setScreen("ownedResale");
-            }}
-          />
-        )}
-        {screen === "buyerHome" && (
-          <BuyerHomeScreen
-            displayName={profile?.display_name || "Buyer"}
-            onBuy={() => {
-              setResaleFilter(null);
-              setScreen("resale");
-            }}
-            onWallet={() => {
-              setWalletTab("Active");
-              setScreen("wallet");
+              setScreen(authReturn === "cover" ? "arrival" : authReturn);
             }}
           />
         )}
@@ -7277,13 +7175,19 @@ export default function App() {
             signedIn={signedIn}
             onSearch={openEvent}
             onSignIn={() => {
-              if (signedIn) setScreen("wallet");
+              if (signedIn) setScreen("account");
               else {
                 setAuthReturn("arrival");
                 setScreen("auth");
               }
             }}
             onResale={() => {
+              if (role === "buyer") {
+                if (!requireAuth("resale")) return;
+                setResaleFilter(null);
+                setScreen("resale");
+                return;
+              }
               if (!requireAuth("ownedResale")) return;
               setResaleFilter(null);
               setScreen("ownedResale");
@@ -7302,6 +7206,13 @@ export default function App() {
             heldCount={heldFor(activeEvent.name)}
             onBack={() => setScreen("arrival")}
             onNotice={showNotice}
+            onProfile={() => {
+              if (signedIn) setScreen("account");
+              else {
+                setAuthReturn("event");
+                setScreen("auth");
+              }
+            }}
             onBrowseResale={() => {
               if (!requireAuth("resale")) return;
               setScreen("resale");
@@ -7692,10 +7603,15 @@ export default function App() {
             onBack={() => setScreen("gateHistory")}
             onHome={goHome}
             onChecked={() => void refreshLive()}
+            onHistory={() => {
+              void refreshLive();
+              setScreen("gateHistory");
+            }}
+            onAccount={() => setScreen("account")}
           />
         )}
         {screen === "listingStatus" && selectedPayment && session && (
-          <div className="absolute inset-x-0 bottom-[3.6rem] z-20 px-3">
+          <div className="absolute inset-x-0 bottom-3 z-20 px-3">
             <PaymentStateCard
               payment={selectedPayment}
               role={selectedPayment.seller_id === session.user.id ? "seller" : "buyer"}
@@ -7716,7 +7632,7 @@ export default function App() {
           </div>
         )}
         {screen === "pass" && selectedPayment && session && (
-          <div className="pointer-events-auto absolute inset-x-0 bottom-[3.6rem] z-20 max-h-[28%] overflow-auto px-3">
+          <div className="pointer-events-auto absolute inset-x-0 bottom-3 z-20 max-h-[28%] overflow-auto px-3">
             <PaymentStateCard
               payment={selectedPayment}
               role={selectedPayment.seller_id === session.user.id ? "seller" : "buyer"}
@@ -7754,13 +7670,6 @@ export default function App() {
             busy={demoBusy}
             onSwitch={(party) => void switchDemoParty(party)}
             onLeave={() => void leaveDemo()}
-          />
-        )}
-        {profile && (
-          <RoleTabBar
-            items={tabsFor(profile.role)}
-            current={tabForScreen(screen, profile.role)}
-            onSelect={selectRoleTab}
           />
         )}
       </div>

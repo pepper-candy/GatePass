@@ -97,11 +97,9 @@ Sign in or create an account and pick seller, buyer, or gate staff **once**. Tha
 
 ## Page map
 
-**Seller:** Home, Register ticket, Wallet (own tickets + current QR), Sell, Transfers (seller face check only), Account.
+**Seller and buyer** land on the original Figma Arrival home (Sell · Wallet · Account in the top bar, Register / Sell cards, fan club, search, event photos). Event detail stays the Figma page (back · logo · search · profile). Live register, wallet, sell, pay, and transfers open from those cards.
 
-**Buyer:** Home, Buy (other parties’ listings, reserve, HK$30 simulated fee), Wallet, Transfers (buyer face check only), Account.
-
-**Gate staff:** Gate check (QR + face), Scan history, Account. No wallet, listings, buy, or payment controls.
+**Gate staff:** Gate check (QR + face), History, Account.
 
 ## Screens connected to Supabase
 

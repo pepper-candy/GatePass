@@ -249,28 +249,28 @@ export function DemoSwitcher({
   );
 }
 
-export function RoleTabBar({
-  items,
-  current,
-  onSelect,
+export function AppHeader({
+  links,
+  accountLabel = "Account",
+  onAccount,
 }: {
-  items: Array<{ id: string; label: string }>;
-  current: string;
-  onSelect: (id: string) => void;
+  links: Array<{ label: string; onClick: () => void }>;
+  accountLabel?: string;
+  onAccount: () => void;
 }) {
   return (
-    <nav className="role-tabs" aria-label="Account pages">
-      {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          aria-current={current === item.id ? "page" : undefined}
-          className={current === item.id ? "is-on" : ""}
-          onClick={() => onSelect(item.id)}
-        >
-          {item.label}
+    <header className="arrival-header">
+      <TicketMark />
+      <nav className="arrival-nav" aria-label="Main navigation">
+        {links.map((link) => (
+          <button key={link.label} type="button" onClick={link.onClick}>
+            {link.label}
+          </button>
+        ))}
+        <button className="sign-in" type="button" onClick={onAccount}>
+          {accountLabel}
         </button>
-      ))}
-    </nav>
+      </nav>
+    </header>
   );
 }
