@@ -115,7 +115,13 @@ async function ensureDemoUser(
     },
     { onConflict: "id" },
   );
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new Error(
+      /profiles/i.test(error.message)
+        ? "Run both GatePass SQL files in the Supabase SQL editor. Authentication → Users is not enough."
+        : error.message,
+    );
+  }
   return user;
 }
 
