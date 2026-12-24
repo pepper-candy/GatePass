@@ -300,14 +300,17 @@ export async function enterDemo(party: AccountRole) {
     refresh_token?: string;
     hashed_token?: string;
     error?: string;
+    session?: { access_token?: string; refresh_token?: string };
   };
   if (payload?.error) {
     throw new Error(payload.error);
   }
-  if (payload?.access_token && payload?.refresh_token) {
+  const accessToken = payload?.session?.access_token || payload?.access_token;
+  const refreshToken = payload?.session?.refresh_token || payload?.refresh_token;
+  if (accessToken && refreshToken) {
     const sessioned = await supabase.auth.setSession({
-      access_token: payload.access_token,
-      refresh_token: payload.refresh_token,
+      access_token: accessToken,
+      refresh_token: refreshToken,
     });
     if (sessioned.error) throw new Error(asError(sessioned.error, "Could not enter the shared demo"));
     return sessioned.data;

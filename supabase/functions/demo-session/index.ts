@@ -72,11 +72,13 @@ Deno.serve(async (req) => {
     }
 
     return json({
-      access_token: session.access_token,
-      refresh_token: session.refresh_token,
       party,
       email: spec.email,
       user_id: user.id,
+      session: {
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      },
     });
   } catch (caught) {
     const message = caught instanceof Error ? caught.message : "Demo session failed";
