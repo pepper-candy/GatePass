@@ -54,17 +54,16 @@ Get-Content supabase\migrations\20241224140000_roles_and_demo.sql | npx supabase
 Get-Content supabase\migrations\20241224150000_demo_profile_rpc.sql | npx supabase db query
 Get-Content supabase\migrations\20241224160000_open_user_actions.sql | npx supabase db query
 Get-Content supabase\migrations\20241224170000_pgcrypto_qr_token.sql | npx supabase db query
-Get-Content supabase\migrations\20241224180000_account_role_admin.sql | npx supabase db query
-Get-Content supabase\migrations\20241224181000_admin_and_kiosk.sql | npx supabase db query
-Get-Content supabase\migrations\20241224190000_face_embeddings_and_reviews.sql | npx supabase db query
+npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224180000_account_role_admin.sql
+npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224181000_admin_and_kiosk.sql
+npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224190000_face_embeddings_and_reviews.sql
+npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224200000_admin_lists_volatile.sql
 ```
 
-If `20000`–`170000` are already applied, run **only** the last three:
+If `20000`–`190000` are already applied, run **only** the latest:
 
 ```powershell
-Get-Content supabase\migrations\20241224180000_account_role_admin.sql | npx supabase db query
-Get-Content supabase\migrations\20241224181000_admin_and_kiosk.sql | npx supabase db query
-Get-Content supabase\migrations\20241224190000_face_embeddings_and_reviews.sql | npx supabase db query
+npx supabase db query --remote=lfwavglqcuopisuyzmhd --yes -f supabase/migrations/20241224200000_admin_lists_volatile.sql
 ```
 
 `180000` only adds the `admin` enum value. Finish it before `181000`. Do not rename the existing `2024*` files.
