@@ -1,11 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 
 export const supabaseConfigured = Boolean(url && key);
 
-export const supabase = createClient(url ?? "", key ?? "", {
+// Vite inlines these at build time. Empty strings crash createClient before React
+// can show MissingConfigScreen (that is what the Vercel deploy looked like).
+export const supabase = createClient(url || "https://unconfigured.invalid", key || "unconfigured", {
   auth: {
     persistSession: true,
     autoRefreshToken: true,

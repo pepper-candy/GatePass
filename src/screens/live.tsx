@@ -1171,10 +1171,11 @@ export function MissingConfigScreen() {
         <TicketMark />
         <h1 className="mt-6 font-['Space_Grotesk'] text-[28px]">
           Add Supabase keys
-          <small>in .env.local</small>
+          <small>Vercel env / .env.local</small>
         </h1>
         <p className="mt-3 text-[10px] leading-[1.5] text-[#637370]">
-          Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then restart the dev server.
+          Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in the Vercel project
+          (Production), then Redeploy. Locally, put them in .env.local and restart Vite.
         </p>
       </main>
     </div>
