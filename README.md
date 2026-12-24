@@ -10,17 +10,9 @@ This is a local prototype. It is not a primary ticket shop, not connected to Cit
 2. Run **both** SQL migrations in the Supabase SQL editor, in order.
 3. Deploy the `demo-session` Edge Function (required for Continue as demo).
 4. Turn **off** Confirm email: Authentication → Sign In / Providers → Email. That is only so **Sign in** testers can log in without a mailbox. Do **not** Add user for the shared demo.
-5. Create three **normal** accounts in the app (Sign in card), one per role. Passwords are **not** stored in this repo. Do not create `demo-seller@` / `demo-buyer@` / `demo-gate@` in Authentication → Users.
+5. Optional: create **one** normal account in the app (Sign in card). That user can register, buy, and resell. Do not create `demo-seller@` / `demo-buyer@` / `demo-gate@` in Authentication → Users.
 
-Suggested normal tester emails (choose your own passwords and keep them somewhere safe):
-
-- Seller: `seller@gatepass.demo`
-- Buyer: `buyer@gatepass.demo`
-- Gate staff: `gate@gatepass.demo`
-
-Do not put those passwords in client code.
-
-Shared demo parties (`demo-seller@gatepass.demo`, `demo-buyer@gatepass.demo`, `demo-gate@gatepass.demo`) are created by the `demo-session` function on first **Continue as demo**, not by adding users in Authentication.
+**Continue as demo** signs into **real Auth users** on this Supabase project (`demo-seller@`, `demo-buyer@`, `demo-gate@`). Registering, buying, listing, paying, and gate scans write to the **main database**. They are not a sandbox. Use them so you do not create extra accounts; expect those rows to show up for every tester.
 
 ## Install and run (Windows PowerShell)
 
@@ -76,9 +68,9 @@ Until this function is deployed, **Continue as demo** will fail. Normal email/pa
 
 ## Testing (shared demo — preferred)
 
-Do **not** sign out and into another account just to test another role. Use the shared demo:
+Do **not** sign out and into another account just to test another interface. Use Continue as demo:
 
-1. Cover → **Continue as demo**. No email or password. You land as Demo seller. Records are the same three parties in Supabase for every tester.
+1. Cover → **Continue as demo**. You land as Demo seller, a real account. Anything you register or list is in the live database for every tester.
 2. Register an already-bought ticket, bind a face (camera, or **Demo capture** if the camera is blocked), list it. Seller fee is HK$0.
 3. Use the **Shared demo for testing** switcher to become Demo buyer. Do not sign out. Open the listing. Pay the listing price plus HK$30. Payment is simulated and held.
 4. Switch back to Demo seller and complete the seller live face check, then Demo buyer for the buyer check. For a physical ticket already in hand, both must finish within 15 minutes. Tester control: **Simulate 15-minute expiry**.
@@ -93,18 +85,18 @@ Uncollected physical tickets cannot start a new resale inside 72 hours before th
 
 ## Normal accounts (one role each)
 
-Sign in or create an account and pick seller, buyer, or gate staff **once**. That account stays on its own pages. Signing out and into a different normal account is still possible, but testing every role should be done in the shared demo.
+A normal signed-in user gets the Figma fan app and can register, buy, and resell. **Venue kiosk** is a separate screen (QR + face at the gate). Developers open it with Continue as demo → Venue kiosk, without making a staff account.
 
 ## Page map
 
-**Seller and buyer** land on the original Figma Arrival home (Sell · Wallet · Account in the top bar, Register / Sell cards, fan club, search, event photos). Event detail stays the Figma page (back · logo · search · profile). Live register, wallet, sell, pay, and transfers open from those cards.
+**Fan app (normal user, Demo seller, Demo buyer):** Figma Arrival home (Sell · Wallet · Account), event detail, register, wallet, sell, buy, transfers.
 
-**Gate staff:** Gate check (QR + face), History, Account.
+**Venue kiosk (Demo gate staff):** Gate check (QR + face) and scan history. This is the screen that would sit at the venue.
 
 ## Screens connected to Supabase
 
-- Sign in / sign up (role chosen at sign-up)
-- Continue as demo (Edge Function + session as a seeded party)
+- Sign in / sign up (normal user)
+- Continue as demo (fan app + venue kiosk, no extra accounts)
 - Register your already-bought ticket
 - Face bind (camera or labelled demo capture)
 - Wallet (status: registered, face-bound, listed, transfer pending, owned, used, refunded)

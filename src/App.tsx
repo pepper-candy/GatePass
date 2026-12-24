@@ -3388,21 +3388,23 @@ function CoverScreen({
         )}
         <div className="demo-paths">
           <button onClick={onContinueDemo} disabled={demoBusy}>
-            <span>SHARED DEMO FOR TESTING</span>
+            <span>SHARED LIVE ACCOUNTS</span>
             <strong>Continue as demo</strong>
             <p>
-              No email or password. Switch Demo seller, Demo buyer, and Demo gate staff. Records stay
-              in Supabase on those shared parties.
+              Signs into real accounts on this Supabase project. Tickets, listings, payments, and
+              scans write to the main database. Switch Demo seller / Demo buyer for the fan app, or
+              Venue kiosk for the gate screen.
             </p>
             <i>
-              {demoBusy ? "Opening shared demo…" : "Enter shared demo"} <ArrowIcon />
+              {demoBusy ? "Opening live demo accounts…" : "Enter live demo accounts"} <ArrowIcon />
             </i>
           </button>
           <button onClick={onSignIn}>
             <span>NORMAL ACCOUNT</span>
             <strong>Sign in or create an account</strong>
             <p>
-              Seller, buyer, and gate staff stay on their own pages. Role cannot be changed later.
+              A normal user can register a ticket, buy resale, and list it again. The venue kiosk is
+              a separate kiosk screen — open it from Continue as demo (also a real account).
             </p>
             <i>
               Sign in <ArrowIcon />
@@ -6485,9 +6487,10 @@ const FIGMA_WALKTHROUGH: Screen[] = [
   "gate",
 ];
 
-function screensFor(role: AccountRole): Screen[] {
+function screensFor(role?: AccountRole): Screen[] {
   if (role === "gate_staff") return ["liveGate", "gateHistory", "account"];
-  const live: Screen[] = [
+  return [
+    ...FIGMA_WALKTHROUGH,
     "register",
     "liveBind",
     "wallet",
@@ -6503,7 +6506,6 @@ function screensFor(role: AccountRole): Screen[] {
     "detail",
     "pay",
   ];
-  return [...FIGMA_WALKTHROUGH, ...live];
 }
 
 type LayerTarget = "register" | "resale" | "benefits" | "bind";
@@ -7143,13 +7145,21 @@ export default function App() {
               }
             }}
             onHome={goHome}
+            onHistory={
+              role === "gate_staff"
+                ? () => {
+                    void refreshLive();
+                    setScreen("gateHistory");
+                  }
+                : undefined
+            }
           />
         )}
         {screen === "transfers" && session && (
           <TransferListScreen
             transfers={liveTransfers}
             userId={session.user.id}
-            side={role === "buyer" ? "buyer" : "seller"}
+            side="both"
             onBack={goHome}
             onHome={goHome}
             onOpen={(transfer) => {
@@ -7182,12 +7192,6 @@ export default function App() {
               }
             }}
             onResale={() => {
-              if (role === "buyer") {
-                if (!requireAuth("resale")) return;
-                setResaleFilter(null);
-                setScreen("resale");
-                return;
-              }
               if (!requireAuth("ownedResale")) return;
               setResaleFilter(null);
               setScreen("ownedResale");
@@ -7515,7 +7519,7 @@ export default function App() {
           <WalletScreen
             passes={passes}
             tab={walletTab}
-            audience={role === "buyer" ? "buyer" : "seller"}
+            audience="seller"
             onTab={setWalletTab}
             onBack={goHome}
             onHome={goHome}
@@ -7563,7 +7567,7 @@ export default function App() {
             key={`${screen}-${selectedWalletPass.id}`}
             pass={selectedWalletPass}
             siblingPasses={siblingPasses.length ? siblingPasses : [selectedWalletPass]}
-            audience={role === "buyer" ? "buyer" : "seller"}
+            audience="seller"
             startWithVerification={screen === "resaleVerify"}
             onBack={() => setScreen(screen === "resaleVerify" ? "ownedResale" : "wallet")}
             onHome={goHome}

@@ -221,13 +221,13 @@ export function DemoSwitcher({
 }) {
   return (
     <div className="demo-switcher">
-      <span>SHARED DEMO FOR TESTING</span>
+      <span>LIVE DEMO ACCOUNTS · MAIN DATABASE</span>
       <div>
         {(
           [
             ["seller", "Demo seller"],
             ["buyer", "Demo buyer"],
-            ["gate_staff", "Demo gate staff"],
+            ["gate_staff", "Venue kiosk"],
           ] as const
         ).map(([id, label]) => (
           <button

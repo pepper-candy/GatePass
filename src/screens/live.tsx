@@ -8,7 +8,6 @@ import {
   SELLER_FEE_HKD,
   statusLabel,
   ticketTypeFromCase,
-  type AccountRole,
   type EventRow,
   type GateCheckResult,
   type GateScanRow,
@@ -51,7 +50,6 @@ export function AuthScreen({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [role, setRole] = useState<AccountRole>("seller");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -64,7 +62,7 @@ export function AuthScreen({
     try {
       const api = await import("../lib/api");
       if (mode === "up") {
-        const result = await api.signUp(email, password, displayName || email.split("@")[0], role);
+        const result = await api.signUp(email, password, displayName || email.split("@")[0], "buyer");
         if (result.session) onSignedIn();
         else setInfo("Check email confirmation if your project requires it, then sign in.");
       } else {
@@ -86,11 +84,12 @@ export function AuthScreen({
           VENUE-SIDE · GATEPASS ACCOUNT
         </p>
         <h1 className="mt-1.5 font-['Space_Grotesk'] text-[29px] font-semibold leading-[1.02] tracking-[-0.045em] text-[#07182e]">
-          {mode === "in" ? "Sign in to register a ticket." : "Create a tester account."}
+          {mode === "in" ? "Sign in to GatePass." : "Create a normal account."}
         </h1>
         <p className="mt-2.5 max-w-[335px] text-[9px] leading-[1.5] text-[#637370]">
-          Email and password via Supabase Auth. Pick a role once at sign-up. You cannot change it
-          later. To test every role without signing out, use Continue as demo.
+          A normal account can register a ticket, buy resale, and list it again. Continue as demo
+          signs into real shared accounts on the live database — the same tickets and listings every
+          tester sees.
         </p>
         <div className="mt-4 grid grid-cols-2 rounded-full border border-[#d5dfdd] bg-white p-0.5">
           {(
@@ -113,32 +112,6 @@ export function AuthScreen({
           ))}
         </div>
         <form className="mt-4 grid gap-2" onSubmit={submit}>
-          {mode === "up" && (
-            <label className="grid gap-1 text-[8px] font-bold text-[#477069]">
-              ROLE
-              <span className="mt-1 grid grid-cols-3 gap-1">
-                {(
-                  [
-                    ["seller", "Seller"],
-                    ["buyer", "Buyer"],
-                    ["gate_staff", "Gate staff"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={role === id}
-                    onClick={() => setRole(id)}
-                    className={`rounded-full py-1.5 text-[8px] font-bold ${
-                      role === id ? "bg-[#07182e] text-[#4df5bf]" : "border border-[#d5dfdd] bg-white text-[#5f716d]"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </span>
-            </label>
-          )}
           {mode === "up" && (
             <label className="grid gap-1 text-[8px] font-bold text-[#477069]">
               DISPLAY NAME
@@ -969,28 +942,37 @@ export function AccountScreen({
   email,
   onSignOut,
   onHome,
+  onGate,
+  onHistory,
 }: {
   profile: ProfileRow | null;
   email?: string;
   onSignOut: () => void;
   onHome: () => void;
+  onGate?: () => void;
+  onHistory?: () => void;
 }) {
-  const roleLabel =
-    profile?.role === "seller" ? "Seller" : profile?.role === "gate_staff" ? "Gate staff" : "Buyer";
+  const partyLabel = profile?.is_demo
+    ? profile.role === "seller"
+      ? "Demo seller"
+      : profile.role === "gate_staff"
+        ? "Demo gate staff"
+        : "Demo buyer"
+    : "Normal user";
   return (
     <div className="screen register-screen">
       <LiveFlowHeader title="Account" onBack={onHome} onHome={onHome} />
       <main className="px-4 pb-8 pt-5">
         <p className="font-['Space_Grotesk'] text-[8px] font-bold tracking-[0.12em] text-[#477069]">
-          {profile?.is_demo ? "SHARED DEMO PARTY" : "SIGNED-IN ACCOUNT"}
+          {profile?.is_demo ? "LIVE SHARED ACCOUNT" : "SIGNED-IN ACCOUNT"}
         </p>
         <h1 className="mt-1.5 font-['Space_Grotesk'] text-[26px] font-semibold text-[#07182e]">
           {profile?.display_name || "GatePass"}
         </h1>
         <section className="mt-4 rounded-[3px_3px_14px_3px] border border-[#d5dfdd] bg-white p-3.5">
           <div className="gate-kv">
-            <span>Role</span>
-            <strong>{roleLabel}</strong>
+            <span>Identity</span>
+            <strong>{partyLabel}</strong>
           </div>
           <div className="gate-kv">
             <span>Face enrolled</span>
@@ -1002,9 +984,17 @@ export function AccountScreen({
           </div>
         </section>
         <p className="mt-3 text-[8px] leading-[1.45] text-[#61716e]">
-          Role is set at account creation and cannot be changed from the browser. Testers who need
-          every role should use Continue as demo.
+          {profile?.role === "gate_staff"
+            ? "Venue kiosk account. Scans write to the live gate_scans table. Switch to Demo seller or Demo buyer for the fan app."
+            : profile?.is_demo
+              ? "This is a real account on the live database. Register, buy, and resell here and every tester sees those rows."
+              : "This is a normal GatePass user. Register a ticket, buy resale, and list it again from the same account."}
         </p>
+        {profile?.role === "gate_staff" && onHistory && (
+          <button className="wallet-list-action mt-3" onClick={onHistory}>
+            Scan history
+          </button>
+        )}
         <button className="wide-primary" onClick={onSignOut}>
           {profile?.is_demo ? "Leave demo" : "Sign out"} <ArrowIcon />
         </button>
@@ -1016,28 +1006,28 @@ export function AccountScreen({
 export function TransferListScreen({
   transfers,
   userId,
-  side,
+  side: _side,
   onBack,
   onHome,
   onOpen,
 }: {
   transfers: TransferRow[];
   userId: string;
-  side: "seller" | "buyer";
+  side?: "seller" | "buyer" | "both";
   onBack: () => void;
   onHome: () => void;
   onOpen: (transfer: TransferRow) => void;
 }) {
-  const mine = transfers.filter((row) => (side === "seller" ? row.seller_id === userId : row.buyer_id === userId));
+  const mine = transfers.filter((row) => row.seller_id === userId || row.buyer_id === userId);
   return (
     <div className="screen wallet-screen">
       <LiveFlowHeader title="Transfers" onBack={onBack} onHome={onHome} />
       <main className="wallet-main">
         <p className="eyebrow">Face-bound handover</p>
-        <h1>{side === "seller" ? "Your sales." : "Your purchases."}</h1>
+        <h1>Your sales and purchases.</h1>
         <p className="mt-2 text-[9px] leading-[1.5] text-[#637370]">
-          Complete only your live face check. The other party uses their own account, or the demo
-          switcher.
+          Complete the live face check on your side of each transfer. Switch demo identity only when
+          you want to act as the other shared test party.
         </p>
         {mine.length === 0 && (
           <div className="mt-4 rounded-[3px_3px_16px_3px] border border-dashed border-[#b9c8c4] bg-white px-6 py-8 text-center">
@@ -1045,7 +1035,9 @@ export function TransferListScreen({
           </div>
         )}
         <div className="mt-3 grid gap-2">
-          {mine.map((row) => (
+          {mine.map((row) => {
+            const selling = row.seller_id === userId;
+            return (
             <button
               key={row.id}
               className="wallet-pass-card"
@@ -1053,9 +1045,9 @@ export function TransferListScreen({
             >
               <div className="wallet-pass-copy">
                 <span className="verified-pass">
-                  <ShieldIcon /> {row.status.toUpperCase()}
+                  <ShieldIcon /> {row.status.toUpperCase()} · {selling ? "SELLING" : "BUYING"}
                 </span>
-                <h2>{side === "seller" ? row.buyer_display_name : row.seller_display_name}</h2>
+                <h2>{selling ? row.buyer_display_name : row.seller_display_name}</h2>
                 <p>
                   Seller {row.seller_face_verified_at ? "checked" : "waiting"} · Buyer{" "}
                   {row.buyer_face_verified_at ? "checked" : "waiting"}
@@ -1063,7 +1055,8 @@ export function TransferListScreen({
               </div>
               <ArrowIcon />
             </button>
-          ))}
+            );
+          })}
         </div>
       </main>
     </div>

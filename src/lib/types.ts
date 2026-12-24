@@ -32,7 +32,7 @@ export type GateScanRow = {
   created_at: string;
 };
 
-export function homeFor(role: AccountRole) {
+export function homeFor(role?: AccountRole) {
   if (role === "gate_staff") return "liveGate" as const;
   return "arrival" as const;
 }
