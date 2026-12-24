@@ -50,10 +50,10 @@ Deno.serve(async (req) => {
       service: "s3",
       region: "auto",
     });
-    const signed = new Request(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`, {
-      method: "GET",
-      headers: { "X-Amz-Expires": "120" },
-    });
+    const signed = new Request(
+      `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}?X-Amz-Expires=120`,
+      { method: "GET" },
+    );
     const urlOut = await r2.sign(signed, { aws: { signQuery: true } });
     return json({ url: urlOut.url, expires_in: 120 });
   } catch (caught) {

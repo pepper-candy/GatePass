@@ -44,24 +44,29 @@ Deno.serve(async (req) => {
     if (error || !review) return json({ error: "Review not found" }, 404);
 
     const userId = userData.user?.id ?? null;
-    if (userId) {
-      if (review.user_id !== userId) {
-        return json({ error: "Not allowed to upload this still" }, 403);
-      }
-    } else if (!kioskToken) {
-      return json({ error: "Sign in or a kiosk link is required" }, 401);
-    }
-
+    const ownerOk = Boolean(userId && review.user_id === userId);
+    let kioskOk = false;
     if (kioskToken) {
       const { data: kiosk, error: kioskError } = await admin.rpc("gp_resolve_kiosk", { p_token: kioskToken });
-      if (kioskError || !kiosk) return json({ error: "This kiosk link is not valid" }, 403);
-      const eventId =
-        typeof kiosk === "object" && kiosk && "event_id" in kiosk
-          ? String((kiosk as { event_id: string }).event_id)
-          : "";
-      if (!review.event_id || review.event_id !== eventId) {
-        return json({ error: "This kiosk is for a different event" }, 403);
+      if (kioskError || !kiosk) {
+        if (!ownerOk) return json({ error: "This kiosk link is not valid" }, 403);
+      } else {
+        const eventId =
+          typeof kiosk === "object" && kiosk && "event_id" in kiosk
+            ? String((kiosk as { event_id: string }).event_id)
+            : "";
+        if (review.event_id && review.event_id === eventId) {
+          kioskOk = true;
+        } else if (!ownerOk) {
+          return json({ error: "This kiosk is for a different event" }, 403);
+        }
       }
+    }
+    if (!ownerOk && !kioskOk) {
+      if (!userId && !kioskToken) {
+        return json({ error: "Sign in or a kiosk link is required" }, 401);
+      }
+      return json({ error: "Not allowed to upload this still" }, 403);
     }
 
     const accountId = Deno.env.get("R2_ACCOUNT_ID");

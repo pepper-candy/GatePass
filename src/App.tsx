@@ -301,13 +301,6 @@ function ArrivalHeader({
   );
 }
 
-const levelHeadline: Record<number, string> = {
-  1: "Level 2 at 50 Credit waives your seller deposit.",
-  2: "Reach 75 Credit for Lv3 · the top unpaid queue rank.",
-  3: "Top unpaid rank · eligible for Lv4 Verified Guardian.",
-  4: "Verified Guardian · matched before Lv3 in resale.",
-};
-
 function ArrivalScreen({
   fanClubLevel,
   signedIn,
@@ -428,20 +421,18 @@ function ArrivalScreen({
               </span>
               <span>
                 <small className="block font-['Space_Grotesk'] text-[7px] font-bold tracking-[0.12em] text-[#477069]">
-                  VERIFIED FAN CLUB · {FAN_CLUB_NAME.toUpperCase()}
+                  VENUE-SIDE · FACE-BOUND
                 </small>
                 <strong className="mt-1 block font-['Space_Grotesk'] text-[13px] leading-none text-[#07182e]">
-                  Level {level.level} · {level.name}
+                  Register already-bought tickets
                 </strong>
               </span>
             </div>
-            <span className="text-[7px] font-bold text-[#7b8986]">Verified club</span>
+            <span className="text-[7px] font-bold text-[#7b8986]">HK$0 seller fee</span>
           </div>
           <div className="mt-3 grid grid-cols-[92px_1fr] items-center gap-3">
             <div className="relative h-[108px] overflow-hidden rounded-[3px_3px_12px_3px] bg-[#07182e]">
-              {/* Candy dropping into the jar */}
               <span className="absolute left-[44px] top-1 z-10 h-2.5 w-2.5 animate-bounce rounded-full bg-[#ffb3c7] shadow-[inset_-1px_-1px_0_rgba(0,0,0,0.12)]" />
-              {/* Sparkle */}
               <span className="absolute right-3 top-3 z-10 h-1.5 w-1.5 animate-ping rounded-full bg-[#4df5bf]" />
               <span className="absolute left-3 top-6 z-10 h-1 w-1 animate-pulse rounded-full bg-white" />
               <div className="absolute left-[9px] top-[10px] h-[132px] w-[104px] origin-top-left scale-[0.72]">
@@ -450,26 +441,14 @@ function ArrivalScreen({
             </div>
 
             <div>
-              <div className="flex items-center justify-between">
-                <span className="font-['Space_Grotesk'] text-[7px] font-bold tracking-[0.1em] text-[#637572]">
-                  CLUB CREDIT JAR
-                </span>
-                <span className="animate-pulse rounded-full bg-[#edfff9] px-1.5 py-0.5 text-[7px] font-bold text-[#2f7965]">
-                  +8 SYNCED
-                </span>
-              </div>
-              <strong className="mt-1.5 block font-['Space_Grotesk'] text-[24px] leading-none text-[#07182e]">
-                {credit}
-                <span className="text-[11px] text-[#7b8986]"> / 100</span>
+              <span className="font-['Space_Grotesk'] text-[7px] font-bold tracking-[0.1em] text-[#637572]">
+                HELD UNTIL 24H AFTER SHOW
+              </span>
+              <strong className="mt-1.5 block font-['Space_Grotesk'] text-[15px] leading-tight text-[#07182e]">
+                HK$30 buyer fee
               </strong>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#dfe8e5]">
-                <div
-                  className="h-full rounded-full bg-[linear-gradient(90deg,#4df5bf,#8fc2ff,#ffb3c7)] transition-[width] duration-1000"
-                  style={{ width: `${credit}%` }}
-                />
-              </div>
               <p className="mt-2 text-[7px] leading-[1.4] text-[#6f7f7b]">
-                {levelHeadline[level.level]}
+                Face-bound resale only. Refunded if entry fails.
               </p>
             </div>
           </div>
