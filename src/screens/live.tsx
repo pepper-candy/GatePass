@@ -985,7 +985,7 @@ export function AccountScreen({
         </section>
         <p className="mt-3 text-[8px] leading-[1.45] text-[#61716e]">
           {profile?.role === "gate_staff"
-            ? "Venue kiosk account. Scans write to the live gate_scans table. Switch to Demo seller or Demo buyer for the fan app."
+            ? "Venue kiosk account. Scans write to the live gate_scans table. Leave demo and pick Demo seller or Demo buyer on cover for the fan app."
             : profile?.is_demo
               ? "This is a real account on the live database. Register, buy, and resell here and every tester sees those rows."
               : "This is a normal GatePass user. Register a ticket, buy resale, and list it again from the same account."}

@@ -329,17 +329,19 @@ function ArrivalScreen({
     <div className="screen arrival-screen">
       <ArrivalHeader signedIn={signedIn} onSignIn={onSignIn} onResale={onResale} onMyTicket={onMyTicket} />
       <main className="arrival-main">
-        <div className="arrival-copy">
-          <p className="eyebrow">Venue-side · Face-bound resale</p>
-          <h1>Bought it anywhere. Enter as you.</h1>
+        <div className="arrival-intro">
+          <div className="arrival-copy">
+            <p className="eyebrow">Venue-side · Face-bound resale</p>
+            <h1>Bought it anywhere. Enter as you.</h1>
+          </div>
+          <p className="arrival-lede">
+            Register your already-bought ticket from Cityline, URBTIX or HKTIX. A venue-side, face-bound
+            check means a copied QR can’t take your seat. Payment held until 24 hours after the show.
+            Refunded if entry fails. HK$0 seller fee. HK$30 buyer fee.
+          </p>
         </div>
-        <p className="mt-2.5 max-w-[330px] text-[9px] leading-[1.5] text-[#637370]">
-          Register your already-bought ticket from Cityline, URBTIX or HKTIX. A venue-side, face-bound
-          check means a copied QR can’t take your seat. Payment held until 24 hours after the show.
-          Refunded if entry fails. HK$0 seller fee. HK$30 buyer fee.
-        </p>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="arrival-actions">
           <button
             className="rounded-[3px_3px_14px_3px] border border-[#07182e] bg-[#07182e] p-3 text-left text-white transition-transform active:scale-[0.98]"
             onClick={onRegister}
@@ -376,7 +378,7 @@ function ArrivalScreen({
           </button>
         </div>
 
-        <section className="mt-3 rounded-[3px_3px_16px_3px] border border-[#cbdad6] bg-white p-3.5 shadow-[0_8px_22px_rgba(7,24,46,0.05)]">
+        <section className="arrival-club mt-3 rounded-[3px_3px_16px_3px] border border-[#cbdad6] bg-white p-3.5 shadow-[0_8px_22px_rgba(7,24,46,0.05)]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-[#07182e] text-[#4df5bf]">
@@ -436,7 +438,7 @@ function ArrivalScreen({
           </div>
         </section>
 
-        <form className="search-pill" onSubmit={submit}>
+        <form className="search-pill arrival-search" onSubmit={submit}>
           <SearchIcon />
           <input
             aria-label="Search concerts, singers, or venues"
@@ -450,7 +452,7 @@ function ArrivalScreen({
         </form>
         <p className="search-hint">Find a concert to register or browse verified resale</p>
 
-        <button className="hero-card" onClick={() => onSearch("Neon Harbour Live")}>
+        <button className="hero-card arrival-hero" onClick={() => onSearch("Neon Harbour Live")}>
           <style>{`
             .hero-slide, .hero-count-step { animation: hero-cycle 12s infinite both; }
             .hero-slide-2, .hero-count-step-2 { animation-delay: 4s; }
@@ -3363,60 +3365,57 @@ function CoverScreen({
           <span>HONG KONG</span>
         </div>
 
-        <div className="cover-hero">
-          <span className="cover-index">VENUE-SIDE RESALE</span>
-          <h1>
-            GatePass
-            <small>Face-bound resale. Fraud-free gates.</small>
-          </h1>
-          <p>
-            Register a ticket you already bought, resell it face-bound, or buy a face-bound seat.
-            Payment is held until 24 hours after the show. The venue kiosk admits only the current
-            face-bound owner.
-          </p>
-          <span className="cover-disclaimer">
-            Not affiliated with Cityline, URBTIX or Trip.com · No organiser APIs
-          </span>
-        </div>
-
-        {demoError && (
-          <p className="mt-3 rounded-[3px_3px_12px_3px] border border-[#e8b4ae] bg-[#fff4f2] px-3 py-2 text-[8px] leading-[1.45] text-[#8a2b2b]">
-            {demoError}
-          </p>
-        )}
-        <div className="demo-paths">
-          <button disabled={demoBusy} onClick={() => onEnterDemo("seller")}>
-            <span>LIVE ACCOUNT</span>
-            <strong>Demo seller</strong>
-            <p>Fan app as the shared seller. Writes to the live database.</p>
-            <i>
-              {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
-            </i>
-          </button>
-          <button disabled={demoBusy} onClick={() => onEnterDemo("buyer")}>
-            <span>LIVE ACCOUNT</span>
-            <strong>Demo buyer</strong>
-            <p>Fan app as the shared buyer. Same live tickets and listings.</p>
-            <i>
-              {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
-            </i>
-          </button>
-          <button disabled={demoBusy} onClick={() => onEnterDemo("gate_staff")}>
-            <span>VENUE</span>
-            <strong>Kiosk</strong>
-            <p>Gate check screen for the venue. Scans write to live history.</p>
-            <i>
-              {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
-            </i>
-          </button>
-          <button className="cover-signin" onClick={onSignIn}>
-            <span>YOUR ACCOUNT</span>
-            <strong>Sign in or create an account</strong>
-            <p>Register, buy, and resell on your own user. Not the shared demo parties.</p>
-            <i>
-              Sign in <ArrowIcon />
-            </i>
-          </button>
+        {demoError && <p className="cover-error">{demoError}</p>}
+        <div className="cover-layout">
+          <div className="cover-hero">
+            <span className="cover-index">VENUE-SIDE RESALE</span>
+            <h1>
+              GatePass
+              <small>Face-bound resale. Fraud-free gates.</small>
+            </h1>
+            <p>
+              Register a ticket you already bought, resell it face-bound, or buy a face-bound seat.
+              Payment is held until 24 hours after the show. The venue kiosk admits only the current
+              face-bound owner.
+            </p>
+            <span className="cover-disclaimer">
+              Not affiliated with Cityline, URBTIX or Trip.com · No organiser APIs
+            </span>
+          </div>
+          <div className="demo-paths">
+            <button disabled={demoBusy} onClick={() => onEnterDemo("seller")}>
+              <span>LIVE ACCOUNT</span>
+              <strong>Demo seller</strong>
+              <p>Fan app as the shared seller. Writes to the live database.</p>
+              <i>
+                {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
+              </i>
+            </button>
+            <button disabled={demoBusy} onClick={() => onEnterDemo("buyer")}>
+              <span>LIVE ACCOUNT</span>
+              <strong>Demo buyer</strong>
+              <p>Fan app as the shared buyer. Same live tickets and listings.</p>
+              <i>
+                {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
+              </i>
+            </button>
+            <button disabled={demoBusy} onClick={() => onEnterDemo("gate_staff")}>
+              <span>VENUE</span>
+              <strong>Kiosk</strong>
+              <p>Gate check screen for the venue. Scans write to live history.</p>
+              <i>
+                {demoBusy ? "Opening…" : "Enter"} <ArrowIcon />
+              </i>
+            </button>
+            <button className="cover-signin" onClick={onSignIn}>
+              <span>YOUR ACCOUNT</span>
+              <strong>Sign in or create an account</strong>
+              <p>Register, buy, and resell on your own user. Not the shared demo parties.</p>
+              <i>
+                Sign in <ArrowIcon />
+              </i>
+            </button>
+          </div>
         </div>
       </main>
     </div>
