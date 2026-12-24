@@ -370,10 +370,10 @@ function ArrivalScreen({
               </small>
             </span>
             <strong className="mt-3 block font-['Space_Grotesk'] text-[13px] leading-[1.05] tracking-[-0.02em]">
-              Sell or transfer
+              Sell
             </strong>
             <small className="mt-1 block text-[7px] leading-[1.35] text-[#687875]">
-              Face-bound resale &amp; friend transfers
+              Face-bound resale
             </small>
           </button>
         </div>
@@ -999,8 +999,8 @@ const clubLevels: ClubLevel[] = [
     benefits: [
       "Seller deposit waived (HK$0)",
       "Matched ahead of Lv1",
-      "Face-bound friend transfers",
       "Early resale alerts",
+      "Face-bound resale access",
     ],
   },
   {
@@ -3895,7 +3895,6 @@ function WalletScreen({
   onOpenListed,
   onOpenTransferred,
   onRegister,
-  onFriendTransfer,
 }: {
   passes: WalletPass[];
   tab: WalletStatus;
@@ -3908,9 +3907,7 @@ function WalletScreen({
   onOpenListed: (pass: WalletPass) => void;
   onOpenTransferred: (pass: WalletPass) => void;
   onRegister: (concert?: string) => void;
-  onFriendTransfer: (pass: WalletPass, friend: string) => void;
 }) {
-  const [friendConcert, setFriendConcert] = useState<string | null>(null);
   const counts: Record<WalletStatus, number> = {
     Active: passes.filter((pass) => pass.status === "Active").length,
     Listed: passes.filter((pass) => pass.status === "Listed").length,
@@ -3919,9 +3916,6 @@ function WalletScreen({
   const heldTotal = counts.Active + counts.Listed;
   const visible = passes.filter((pass) => pass.status === tab);
   const concertTitles = Array.from(new Set(visible.map((pass) => pass.title)));
-  const friendPasses = friendConcert
-    ? passes.filter((pass) => pass.title === friendConcert && pass.status === "Active")
-    : [];
 
   function openCurrent(pass: WalletPass) {
     if (tab === "Active") onOpenPass(pass);
@@ -3994,7 +3988,7 @@ function WalletScreen({
                 ? "Register a ticket you bought on an external platform to get started."
                 : tab === "Listed"
                   ? "Passes you list for verified resale appear here."
-                  : "Resale handovers and friend transfers appear here."}
+                  : "Completed resale handovers appear here."}
             </p>
           </div>
         )}
@@ -4023,9 +4017,6 @@ function WalletScreen({
                 <div className="wallet-list">{group.map(renderCard)}</div>
                 {audience === "seller" && (
                 <div className="wallet-group-actions">
-                  <button onClick={() => setFriendConcert(title)}>
-                    <SendIcon /> Transfer to Friend
-                  </button>
                   <button
                     disabled={held >= MAX_TICKETS_PER_CONCERT}
                     onClick={() => onRegister(title)}
@@ -4061,270 +4052,6 @@ function WalletScreen({
           </span>
         </div>
       </main>
-      {friendConcert && friendPasses.length > 0 && (
-        <FriendTransferModal
-          passes={friendPasses}
-          onClose={() => setFriendConcert(null)}
-          onComplete={(pass, friend) => {
-            setFriendConcert(null);
-            onFriendTransfer(pass, friend);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-const friendContacts = [
-  { name: "Joyce L.", handle: "@joyce.live" },
-  { name: "K. Wong", handle: "@kwong.hk" },
-  { name: "Sam T.", handle: "@samtsang" },
-];
-
-function FriendTransferModal({
-  passes,
-  onClose,
-  onComplete,
-}: {
-  passes: WalletPass[];
-  onClose: () => void;
-  onComplete: (pass: WalletPass, friend: string) => void;
-}) {
-  const [selectedId, setSelectedId] = useState(passes[0]?.id ?? "");
-  const [friend, setFriend] = useState(friendContacts[0]);
-  const [phase, setPhase] = useState<"select" | "waiting" | "binding" | "done">("select");
-  const [seconds, setSeconds] = useState(10 * 60);
-  const selected = passes.find((pass) => pass.id === selectedId) ?? passes[0];
-  const pending = phase === "waiting" || phase === "binding";
-  const stepIndex = phase === "select" ? 0 : phase === "done" ? 2 : 1;
-
-  useEffect(() => {
-    if (!pending) return;
-    const timer = window.setInterval(() => setSeconds((current) => Math.max(0, current - 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, [pending]);
-
-  useEffect(() => {
-    if (phase !== "binding") return;
-    const timer = window.setTimeout(() => setPhase("done"), 1800);
-    return () => window.clearTimeout(timer);
-  }, [phase]);
-
-  // Closing after the friend's bind still records the completed transfer.
-  function close() {
-    if (phase === "done") onComplete(selected, friend.name);
-    else onClose();
-  }
-
-  const minutes = Math.floor(seconds / 60);
-  const remaining = String(seconds % 60).padStart(2, "0");
-
-  return (
-    <div className="sheet-backdrop" role="presentation" onClick={close}>
-      <section
-        className="seller-sheet max-h-[92%] overflow-y-auto"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="friend-transfer-title"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="sheet-handle" />
-        <div className="sheet-heading">
-          <div>
-            <p className="eyebrow">Friend transfer · HK$0</p>
-            <h2 id="friend-transfer-title">
-              {phase === "done" ? "Sent. Face bound." : "Send to a friend"}
-            </h2>
-          </div>
-          <button onClick={close}>{phase === "done" ? "Done" : "Close"}</button>
-        </div>
-
-        <div className="mt-3.5 grid grid-cols-3 gap-1.5" aria-label={`Step ${stepIndex + 1} of 3`}>
-          {["Select ticket", "Friend face bind", "Gate list updated"].map((label, index) => (
-            <span key={label}>
-              <i
-                className={`block h-1 rounded-full transition-colors ${
-                  index <= stepIndex ? "bg-[#4df5bf]" : "bg-[#d5dfdd]"
-                }`}
-              />
-              <small
-                className={`mt-1.5 block font-['Space_Grotesk'] text-[6.5px] font-bold tracking-[0.06em] ${
-                  index <= stepIndex ? "text-[#07182e]" : "text-[#8a9895]"
-                }`}
-              >
-                {label.toUpperCase()}
-              </small>
-            </span>
-          ))}
-        </div>
-
-        {phase === "select" && (
-          <>
-            <p className="mt-3 text-[8.5px] leading-[1.45] text-[#61716e]">
-              Free and non-commercial — but your friend must complete RGB Liveness Face Binding
-              before the transfer finalises. One seat, one face; no loophole.
-            </p>
-            <p className="mt-3 font-['Space_Grotesk'] text-[7px] font-bold tracking-[0.1em] text-[#477069]">
-              CHOOSE 1 OF {passes.length} {passes.length === 1 ? "TICKET" : "TICKETS"} ·{" "}
-              {selected.title.toUpperCase()}
-            </p>
-            <div className="mt-2 grid gap-1.5" role="radiogroup" aria-label="Ticket to send">
-              {passes.map((pass) => {
-                const active = pass.id === selected.id;
-                return (
-                  <button
-                    key={pass.id}
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setSelectedId(pass.id)}
-                    className={`flex items-center gap-2.5 rounded-[3px_3px_10px_3px] border p-2.5 text-left transition-colors ${
-                      active
-                        ? "border-[#07182e] bg-white shadow-[inset_0_0_0_1px_#07182e]"
-                        : "border-[#d5dfdd] bg-white"
-                    }`}
-                  >
-                    <span
-                      className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
-                        active ? "border-[#07182e] bg-[#07182e]" : "border-[#b6c4c1]"
-                      }`}
-                    >
-                      {active && <i className="h-1.5 w-1.5 rounded-full bg-[#4df5bf]" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <strong className="block font-['Space_Grotesk'] text-[11px] text-[#07182e]">
-                        {pass.section} · Row {pass.row} · Seat {pass.seat}
-                      </strong>
-                      <small className="mt-0.5 block truncate text-[7px] text-[#687875]">
-                        {pass.barcodeId} · {ticketCaseInfo[pass.ticketCase].short}
-                      </small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <p className="mt-3 font-['Space_Grotesk'] text-[7px] font-bold tracking-[0.1em] text-[#477069]">
-              SEND TO
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {friendContacts.map((contact) => (
-                <button
-                  key={contact.handle}
-                  aria-pressed={friend.handle === contact.handle}
-                  onClick={() => setFriend(contact)}
-                  className={`rounded-full border px-2.5 py-1.5 text-[8px] font-bold transition-colors ${
-                    friend.handle === contact.handle
-                      ? "border-[#07182e] bg-[#07182e] text-white"
-                      : "border-[#d5dfdd] bg-white text-[#07182e]"
-                  }`}
-                >
-                  {contact.name}{" "}
-                  <span
-                    className={
-                      friend.handle === contact.handle ? "text-[#4df5bf]" : "text-[#7a8986]"
-                    }
-                  >
-                    {contact.handle}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <div className="escrow-callout">
-              <FaceScanIcon />
-              <span>
-                <strong>Mandatory friend face bind</strong>
-                {friend.name} has 10:00 to complete it. If they don’t, the ticket stays bound to
-                you.
-              </span>
-            </div>
-
-            <button className="wide-primary" onClick={() => setPhase("waiting")}>
-              Send to {friend.name} <SendIcon />
-            </button>
-          </>
-        )}
-
-        {pending && (
-          <div className="mt-4 text-center">
-            <div className="mx-auto w-max">
-              <FaceRing
-                state={phase === "binding" ? "scanning" : "idle"}
-                size={112}
-                label="Friend face bind status"
-              />
-            </div>
-            <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#ecd29b] bg-[#fff8e8] px-2.5 py-1.5 font-['Space_Grotesk'] text-[7px] font-bold tracking-[0.06em] text-[#8a5a00]">
-              <span className="refresh-dot !bg-[#e5ac2c]" />
-              {phase === "binding"
-                ? "FRIEND RUNNING RGB LIVENESS CHECK…"
-                : "WAITING FOR FRIEND’S MANDATORY FACE BIND"}
-            </span>
-            <div className="mt-3 border border-[#d5dfdd] bg-white text-left">
-              {[
-                ["Ticket", `${selected.section} · Row ${selected.row} · Seat ${selected.seat}`],
-                ["To", `${friend.name} ${friend.handle}`],
-                ["Expires in", `${minutes}:${remaining} · auto-returns to you`],
-                ["Gate list", "Still bound to your Face_Hash"],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  className="flex justify-between gap-3 border-t border-[#e5ecea] px-3 py-2 text-[8px] first:border-t-0"
-                >
-                  <span className="text-[#74827f]">{label}</span>
-                  <strong className="text-right text-[#07182e]">{value}</strong>
-                </div>
-              ))}
-            </div>
-            <button
-              className="wide-primary"
-              disabled={phase === "binding"}
-              onClick={() => setPhase("binding")}
-            >
-              {phase === "binding"
-                ? "Verifying friend’s face…"
-                : "Simulate friend completes face bind"}
-            </button>
-            <button className="bind-timeout" onClick={onClose}>
-              Cancel transfer · keep ticket
-            </button>
-          </div>
-        )}
-
-        {phase === "done" && (
-          <div className="mt-4 text-center">
-            <div className="mx-auto w-max">
-              <FaceRing state="done" size={96} label="Friend face bound" />
-            </div>
-            <p className="mt-3 text-[9px] leading-[1.45] text-[#61716e]">
-              {friend.name} passed the RGB liveness check. The seat is now bound to their face only.
-            </p>
-            <div className="mt-3 rounded-[3px_3px_14px_3px] bg-[#07182e] p-3 text-left text-white">
-              <small className="block font-['Space_Grotesk'] text-[6.5px] font-bold tracking-[0.1em] text-[#4df5bf]">
-                VENUE GATE LIST · {selected.venue.toUpperCase()}
-              </small>
-              <div className="mt-2 flex items-center justify-between text-[8px]">
-                <span className="text-[#a9bcc0]">Barcode (unchanged)</span>
-                <strong>{selected.barcodeId}</strong>
-              </div>
-              <div className="mt-1.5 flex items-center justify-between text-[8px]">
-                <span className="text-[#a9bcc0]">Face_Hash</span>
-                <strong>
-                  <s className="mr-1.5 text-[#6f8597]">
-                    {shortHash(`${selected.id}-face`).slice(0, 6)}
-                  </s>
-                  <span className="text-[#4df5bf]">
-                    {shortHash(`${selected.id}-${friend.name}`).slice(0, 6)}
-                  </span>
-                </strong>
-              </div>
-            </div>
-            <button className="wide-primary" onClick={close}>
-              Done · back to Wallet <ArrowIcon />
-            </button>
-          </div>
-        )}
-      </section>
     </div>
   );
 }
@@ -4527,27 +4254,22 @@ function LivenessBindScreen({
 
 function PassDetailScreen({
   pass,
-  siblingPasses,
   audience = "seller",
   startWithVerification = false,
   onBack,
   onHome,
   onResell,
-  onFriendTransfer,
 }: {
   pass: WalletPass;
-  siblingPasses: WalletPass[];
   audience?: "seller" | "buyer";
   startWithVerification?: boolean;
   onBack: () => void;
   onHome: () => void;
   onResell: () => void;
-  onFriendTransfer: (pass: WalletPass, friend: string) => void;
 }) {
   const [verification, setVerification] = useState<"closed" | "checking" | "verified">(
     startWithVerification ? "checking" : "closed",
   );
-  const [friendOpen, setFriendOpen] = useState(false);
   const proxyId = `GP-PRX-${shortHash(pass.barcodeId).slice(0, 6).toUpperCase()}`;
   const faceHash = shortHash(`${pass.id}-face`);
 
@@ -4631,13 +4353,6 @@ function PassDetailScreen({
             </button>
           )}
         </div>
-        {audience === "seller" && (
-        <div className="pass-actions pass-actions-secondary">
-          <button className="secondary-cta" onClick={() => setFriendOpen(true)}>
-            Transfer to friend
-          </button>
-        </div>
-        )}
         <p className="pass-security-note">
           The venue’s local gate list plus your consented face check — not a screenshot — decides
           entry.
@@ -4698,21 +4413,9 @@ function PassDetailScreen({
           </section>
         </div>
       )}
-      {friendOpen && (
-        <FriendTransferModal
-          passes={siblingPasses}
-          onClose={() => setFriendOpen(false)}
-          onComplete={(sentPass, friend) => {
-            setFriendOpen(false);
-            onFriendTransfer(sentPass, friend);
-          }}
-        />
-      )}
     </div>
   );
 }
-
-type TransferMode = "resale" | "friend";
 
 type TransferFrame = {
   label: string;
@@ -4721,74 +4424,49 @@ type TransferFrame = {
   visual: "faceA" | "faceB" | "gate" | "escrow";
 };
 
-const transferFlows: Record<TransferMode, TransferFrame[]> = {
-  resale: [
-    {
-      label: "01 · SELLER A",
-      title: "Seller face scan",
-      copy: "You confirm the handover with a live face scan. Your ownership token is released — no screenshots, no side deals.",
-      visual: "faceA",
-    },
-    {
-      label: "02 · BUYER B",
-      title: "Buyer face bind",
-      copy: "The buyer completes RGB Liveness Bind within 10:00. If it fails, the ticket auto-returns and the buyer is refunded.",
-      visual: "faceB",
-    },
-    {
-      label: "03 · VENUE GATE LIST",
-      title: "Gate list → Face_Hash_B",
-      copy: "The external QR string stays unchanged. The venue’s local gate list re-binds this barcode from Face_Hash_A to Face_Hash_B.",
-      visual: "gate",
-    },
-    {
-      label: "04 · ESCROW",
-      title: "Payout 24h after show",
-      copy: "Funds sit with the licensed payment partner until 24 hours after the event ends. A cancelled show auto-refunds 100%.",
-      visual: "escrow",
-    },
-  ],
-  friend: [
-    {
-      label: "01 · YOU",
-      title: "Your face confirms",
-      copy: "Friend transfers are free (HK$0) and non-commercial, but they still start with your live face scan.",
-      visual: "faceA",
-    },
-    {
-      label: "02 · FRIEND",
-      title: "Mandatory friend face bind",
-      copy: "Your friend must complete RGB Liveness Face Binding before anything finalises, so a friend transfer can’t become a resale loophole.",
-      visual: "faceB",
-    },
-    {
-      label: "03 · VENUE GATE LIST",
-      title: "Seat re-bound to friend",
-      copy: "Same barcode, new face: the venue gate list now expects your friend’s Face_Hash. One seat, one face.",
-      visual: "gate",
-    },
-  ],
-};
+const transferFrames: TransferFrame[] = [
+  {
+    label: "01 · SELLER A",
+    title: "Seller face scan",
+    copy: "You confirm the handover with a live face scan. Your ownership token is released — no screenshots, no side deals.",
+    visual: "faceA",
+  },
+  {
+    label: "02 · BUYER B",
+    title: "Buyer face bind",
+    copy: "The buyer completes RGB Liveness Bind within 10:00. If it fails, the ticket auto-returns and the buyer is refunded.",
+    visual: "faceB",
+  },
+  {
+    label: "03 · VENUE GATE LIST",
+    title: "Gate list → Face_Hash_B",
+    copy: "The external QR string stays unchanged. The venue’s local gate list re-binds this barcode from Face_Hash_A to Face_Hash_B.",
+    visual: "gate",
+  },
+  {
+    label: "04 · ESCROW",
+    title: "Payout 24h after show",
+    copy: "Funds sit with the licensed payment partner until 24 hours after the event ends. A cancelled show auto-refunds 100%.",
+    visual: "escrow",
+  },
+];
 
 function TransferScreen({
   pass,
-  initialMode = "resale",
   onBack,
   onHome,
   onComplete,
 }: {
   pass: WalletPass;
-  initialMode?: TransferMode;
   onBack: () => void;
   onHome: () => void;
-  onComplete: (mode: TransferMode, recipient: string) => void;
+  onComplete: (recipient: string) => void;
 }) {
-  const [mode, setMode] = useState<TransferMode>(initialMode);
   const [step, setStep] = useState(0);
   const [scanDone, setScanDone] = useState(false);
-  const frames = transferFlows[mode];
+  const frames = transferFrames;
   const frame = frames[step];
-  const recipient = mode === "resale" ? "K. Wong" : "Joyce L.";
+  const recipient = "K. Wong";
   const hashA = shortHash(`${pass.id}-face`).slice(0, 6);
   const hashB = shortHash(`${pass.id}-${recipient}`).slice(0, 6);
   const isLast = step === frames.length - 1;
@@ -4798,37 +4476,13 @@ function TransferScreen({
     setScanDone(false);
     const timer = window.setTimeout(() => setScanDone(true), 1300);
     return () => window.clearTimeout(timer);
-  }, [step, mode]);
+  }, [step]);
 
   return (
     <div className="screen transfer-screen">
-      <FlowHeader
-        title={mode === "resale" ? "Resale transfer" : "Friend transfer"}
-        onBack={onBack}
-        onHome={onHome}
-      />
+      <FlowHeader title="Resale transfer" onBack={onBack} onHome={onHome} />
       <main className="transfer-main">
-        <div className="transfer-mode" role="tablist" aria-label="Transfer type">
-          {(["resale", "friend"] as TransferMode[]).map((value) => (
-            <button
-              key={value}
-              role="tab"
-              aria-selected={mode === value}
-              className={mode === value ? "active" : ""}
-              onClick={() => {
-                setMode(value);
-                setStep(0);
-              }}
-            >
-              {value === "resale" ? "Resale Transfer" : "Friend Transfer"}
-              <small>{value === "resale" ? "A + B face scans" : "Mandatory friend bind"}</small>
-            </button>
-          ))}
-        </div>
-
-        <p className="eyebrow">
-          {mode === "resale" ? "Dual face-scan handover" : "Face-verified gift · HK$0"}
-        </p>
+        <p className="eyebrow">Dual face-scan handover</p>
         <h1>
           One seat.
           <br />
@@ -4861,20 +4515,18 @@ function TransferScreen({
                 <em>UNCHANGED</em>
               </div>
               <div className="gate-row">
-                <span>{mode === "resale" ? "FACE_HASH_A" : "YOUR HASH"}</span>
+                <span>FACE_HASH_A</span>
                 <strong className={scanDone ? "is-struck" : ""}>{hashA}</strong>
                 <em className={scanDone ? "is-off" : ""}>{scanDone ? "REVOKED" : "ACTIVE"}</em>
               </div>
               <div className="gate-row">
-                <span>{mode === "resale" ? "FACE_HASH_B" : "FRIEND HASH"}</span>
+                <span>FACE_HASH_B</span>
                 <strong className={scanDone ? "is-new" : "is-pending"}>
                   {scanDone ? hashB : "······"}
                 </strong>
                 <em className={scanDone ? "" : "is-off"}>{scanDone ? "ACTIVE" : "PENDING"}</em>
               </div>
-              {mode === "resale" && (
-                <p className="gate-audit">Optional internal NFT audit trail · A → B logged</p>
-              )}
+              <p className="gate-audit">Optional internal NFT audit trail · A → B logged</p>
             </div>
           ) : frame.visual === "escrow" ? (
             <div className="transfer-visual transfer-visual-3">
@@ -4893,7 +4545,7 @@ function TransferScreen({
                 label={frame.visual === "faceA" ? "Sender face scan" : "Recipient face bind"}
               />
               <span className="buyer-avatar">
-                {frame.visual === "faceA" ? "A" : mode === "resale" ? "B" : "JL"}
+                {frame.visual === "faceA" ? "A" : "B"}
               </span>
             </div>
           )}
@@ -4925,25 +4577,17 @@ function TransferScreen({
           </span>
         </div>
         <TrustSyncLine
-          label={
-            mode === "resale"
-              ? `Seller fee HK$${SELLER_FEE} · Buyer handling HK$${BUYER_HANDLING_FEE} · 24h escrow`
-              : "HK$0 · non-commercial · face-verified"
-          }
+          label={`Seller fee HK$${SELLER_FEE} · Buyer handling HK$${BUYER_HANDLING_FEE} · 24h escrow`}
         />
 
         <button
           className="wide-primary"
           onClick={() => {
             if (!isLast) setStep(step + 1);
-            else onComplete(mode, recipient);
+            else onComplete(recipient);
           }}
         >
-          {isLast
-            ? mode === "resale"
-              ? "Complete transfer · back to Wallet"
-              : "Finish friend transfer"
-            : "Continue secure transfer"}{" "}
+          {isLast ? "Complete transfer · back to Wallet" : "Continue secure transfer"}{" "}
           <ArrowIcon />
         </button>
       </main>
@@ -6070,8 +5714,8 @@ function RegisterTicketScreen({
         </div>
         {slotsLeft === 0 && drafts.length === 0 && (
           <p className="mt-2 text-[8px] font-bold text-[#8a5a00]">
-            You already hold 3 tickets for this concert — the maximum. Transfer one to a friend to
-            free a slot.
+            You already hold 3 tickets for this concert — the maximum. List one for resale or wait
+            until a pass is used to free a slot.
           </p>
         )}
 
@@ -6929,9 +6573,6 @@ export default function App() {
   const attendPasses = activePasses
     .filter((pass, index, list) => list.findIndex((item) => item.title === pass.title) === index)
     .slice(0, 3);
-  const siblingPasses = passes.filter(
-    (pass) => pass.title === selectedWalletPass.title && pass.status === "Active",
-  );
   const handoverRole: "seller" | "buyer" | "other" = !userId
     ? "other"
     : selectedLiveTransfer?.seller_id === userId
@@ -7411,9 +7052,6 @@ export default function App() {
               setScreen("pass");
             }}
             onRegister={(concert) => openRegister(concert ?? featuredEvent.name, "wallet")}
-            onFriendTransfer={() =>
-              showNotice("Friend transfer stays demo-only and is not saved to Supabase")
-            }
           />
         )}
         {screen === "listingStatus" && (
@@ -7427,7 +7065,6 @@ export default function App() {
           <PassDetailScreen
             key={`${screen}-${selectedWalletPass.id}`}
             pass={selectedWalletPass}
-            siblingPasses={siblingPasses.length ? siblingPasses : [selectedWalletPass]}
             audience="seller"
             startWithVerification={screen === "resaleVerify"}
             onBack={() => setScreen(screen === "resaleVerify" ? "ownedResale" : "wallet")}
@@ -7436,9 +7073,6 @@ export default function App() {
               if (selectedWalletPass.ticketStatus === "registered") setScreen("liveBind");
               else setScreen("sell");
             }}
-            onFriendTransfer={() =>
-              showNotice("Friend transfer stays demo-only and is not saved to Supabase")
-            }
           />
         )}
         {screen === "transfer" && (

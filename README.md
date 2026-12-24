@@ -110,7 +110,6 @@ A normal signed-in user gets the fan app and can register, buy, and resell. **Ki
 
 - Fan club / queue priority / Credit jar
 - Volunteer, POAP, club benefits
-- Friend transfer
 - Primary-sale looking event cards (GatePass does not sell first-hand tickets)
 - Licensed-escrow / NFT / social-credit labels that remain in the original Figma copy on those demo screens
 
