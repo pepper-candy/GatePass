@@ -1,0 +1,135 @@
+Turn this Figma Make export into a real, testable GatePass prototype. Use Supabase for accounts, data, and storage. The project folder is:
+
+C:\Users\mongk\Desktop\tnf_working\GatePass
+
+Treat the backend as greenfield. There is no existing database, API, or auth. Keep the existing GatePass look and screens. Do not redesign the app.
+
+## 1. Open the export first
+
+A .make file is a zip archive. If the folder contains a .make file and no source yet, extract it. The React app is inside make_repos/*.zip, which is a git pack archive, not plain source files. Recover the working tree from that pack (for example with git unpack-objects or by cloning the pack) so you have package.json, src/App.tsx, src/index.css, and src/main.tsx.
+
+Then:
+- Run the app locally with pnpm (or npm) and confirm the current screens still render.
+- Read src/App.tsx and list the screens and the demo paths before changing behaviour.
+- Keep the dark UI, typography, 390×844 phone frame, and navigation. On a real phone browser, let the frame fill the screen, but do not restyle it.
+
+If the export still contains an older primary-sale flow, do not make that flow real. Buying a first-hand ticket does not happen in GatePass.
+
+## 2. What GatePass is
+
+GatePass is a venue-side check for concert resale in Hong Kong. It works after the official sale and before the gate.
+
+- A fan buys a ticket anywhere, including Cityline, URBTIX, or HKTIX.
+- They register that already-bought ticket on GatePass and bind it to their face.
+- If the ticket is resold on GatePass, ownership moves only after both people pass a live face check, and the seller's previous access is revoked.
+- Payment is held until 24 hours after the show. The buyer is refunded if entry fails.
+- At the gate, a copied QR is blocked. Only the face-bound owner enters.
+- Sellers pay no fee. Buyers pay a flat HK$30 per ticket.
+
+Do not build, and do not describe the app as:
+- a primary ticket shop, seating checkout, presale, or official resale
+- connected to Cityline, URBTIX, or HKTIX APIs
+- NFT ownership or an NFT audit trail
+- social credit, fan-club levels, or a resale priority queue
+- licensed custody, a licensed payment partner, or "0% financial loss"
+- endorsed by the police, or fraud-free
+
+If those screens or labels exist in the export, leave the visual demo alone only when removing them would break navigation. Do not wire them to Supabase, and do not add new ones. The real flows are register, face bind, resale, held payment, and gate check.
+
+Use this wording in the UI: "register your already-bought ticket", "venue-side", "face-bound", "payment held until 24 hours after the show", "refunded if entry fails", "HK$0 seller fee", "HK$30 buyer fee".
+
+## 3. Make these flows actually work
+
+Two signed-in test users must be able to complete each path, and the result must still be there after a refresh.
+
+Accounts
+- Email and password sign-up and sign-in with Supabase Auth.
+- A profile row for each user: display name, and whether they have completed face enrollment.
+- Seed two demo users in the README: a seller and a buyer. Do not hard-code passwords in the client.
+
+Register an already-bought ticket
+- The user enters event, date, venue, seat or section, ticket type, and a ticket reference that stands in for the official ticket. Do not call any ticketing platform.
+- Ticket type is one of: e-ticket, physical not collected yet, physical already in hand.
+- The same ticket reference cannot be registered twice while it is active.
+- After registration, the ticket is not usable at the gate until the face bind succeeds.
+
+Face bind
+- Use the device camera if the browser allows it. Capture a frame, and store only a derived reference for this prototype, not a claim of production biometrics.
+- Record consent before the camera starts. Do not ask for HKID.
+- If the camera is blocked, allow a clearly labelled demo capture so a tester can still finish the flow.
+- Save the bind against the ticket and the current owner.
+
+Wallet
+- Show the signed-in user's registered tickets from Supabase, with status: registered, face-bound, listed, transfer pending, owned, used, refunded.
+- The pass QR must be tied to the current owner and must change when ownership changes. A screenshot of an old QR must fail at the gate.
+
+Resale
+- The owner can list a face-bound ticket.
+- Another user can reserve that listing.
+- Buyer pays the listing price plus HK$30. Seller fee is HK$0.
+- Payment is simulated. Record it as held. Do not integrate a real card processor, and do not call it licensed escrow.
+- For an e-ticket or an uncollected physical ticket, both people complete a live face check, then ownership moves and the seller's QR is revoked.
+- For a physical ticket already in hand, lock the listing, start a 15-minute window, and require both people to pass a live face check within that window. If the window expires, cancel the transfer and mark the held payment refunded.
+- For an uncollected physical ticket, block a new resale inside 72 hours before the event. Show that cutoff.
+
+Gate check
+- A separate gate view, usable by a tester, checks a presented QR plus a face check.
+- Admit only when the QR belongs to the current face-bound owner and that ticket has not already been used.
+- Reject a copied or previous-owner QR, and say why in plain words.
+- Record the scan result.
+
+Held payment
+- Keep the payment held until 24 hours after the event.
+- Add a tester-only control to simulate "24 hours after the show" so we do not have to wait.
+- If entry succeeded, mark the seller payout as released.
+- If entry failed, mark the buyer as refunded.
+- Show these states on the buyer and seller screens.
+
+## 4. Supabase
+
+Use Supabase Auth, Postgres, Row Level Security, and Storage if a capture needs a file.
+
+Create SQL migrations in supabase/migrations for at least:
+- profiles
+- events
+- tickets
+- face_bindings
+- listings
+- transfers
+- payments
+- gate_scans
+
+Rules:
+- Enable RLS on every table.
+- A user can read and update only their own profile.
+- A user can see a ticket they own, a ticket they are transferring, or an active listing. They cannot edit another user's ticket directly.
+- Ownership changes, QR revocation, payment state changes, and gate results must go through Postgres functions or a server-side path, not by letting the browser update those columns freely.
+- The browser may use only the Supabase URL and the anon key, from .env.local.
+- Never put the service role key in frontend code, and never commit .env.local.
+- Add .env.example with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.
+
+Add @supabase/supabase-js. Keep React, Vite, and Tailwind as they are unless a small change is required to run outside Figma Make.
+
+## 5. What "usable" means
+
+A tester with two accounts can:
+1. Sign in as the seller, register an already-bought ticket, and bind a face.
+2. List it.
+3. Sign in as the buyer, reserve it, and complete the simulated payment.
+4. Both complete the face check, including the 15-minute case for an in-hand ticket.
+5. See the ticket in the buyer's wallet, and see the seller's old QR rejected at the gate.
+6. Run the gate check as the buyer and get admitted once. A second use of the same pass fails.
+7. Use the tester control to pass the 24-hour point, and see released or refunded.
+8. Refresh the page and still see the same data.
+
+Also handle loading, empty, and error states in the existing visual style. Do not leave buttons that only change local React state for these core flows.
+
+## 6. Finish by telling me
+
+- How to install and run it on Windows with PowerShell.
+- How to create the Supabase project, run the migrations, and fill .env.local.
+- The two demo accounts, if you created them, and where their passwords are stored. Do not print secrets into the source.
+- Which screens are fully connected to Supabase, and which are still demo-only.
+- Any step I must do myself, such as creating the Supabase project.
+
+Do not deploy, and do not add features outside this list.

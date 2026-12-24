@@ -1,0 +1,16 @@
+---
+description: Auto-commit and push finished work to GitHub so Vercel can deploy
+alwaysApply: true
+---
+
+# Push to GitHub after finished work
+
+Remote: `https://github.com/pepper-candy/GatePass.git` on `main`.
+
+After finishing a task that changes this repo:
+
+1. Keep `.cursor/plans/` in git. Do not gitignore plans.
+2. Never commit `.figma/`, `.env.local`, secrets, or `node_modules`.
+3. Commit the finished work (concise message, why over what), then `git push -u origin HEAD` if needed, otherwise `git push`.
+4. Do this on later tasks without being asked, unless the user said not to commit or push this change.
+5. Never force-push to `main`.
