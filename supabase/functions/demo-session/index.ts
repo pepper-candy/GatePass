@@ -106,21 +106,28 @@ async function ensureDemoUser(
   }
 
   const user = result.data.user;
-  const { error } = await admin.from("profiles").upsert(
-    {
-      id: user.id,
-      display_name: spec.name,
-      role,
-      is_demo: true,
-    },
-    { onConflict: "id" },
-  );
-  if (error) {
-    throw new Error(
-      /profiles/i.test(error.message)
-        ? "Run both GatePass SQL files in the Supabase SQL editor. Authentication → Users is not enough."
-        : error.message,
+  const marked = await admin.rpc("gp_mark_demo_profile", {
+    p_id: user.id,
+    p_name: spec.name,
+    p_role: role,
+  });
+  if (marked.error) {
+    const fallback = await admin.from("profiles").upsert(
+      {
+        id: user.id,
+        display_name: spec.name,
+        role,
+        is_demo: true,
+      },
+      { onConflict: "id" },
     );
+    if (fallback.error) {
+      throw new Error(
+        [marked.error.message, fallback.error.message, fallback.error.code, fallback.error.details]
+          .filter(Boolean)
+          .join(" | "),
+      );
+    }
   }
   return user;
 }

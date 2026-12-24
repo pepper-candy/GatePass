@@ -18,6 +18,28 @@ function asError(error: { message: string } | null, fallback: string) {
   return error.message.replace(/^.*error:\s*/i, "").replace(/^[A-Z_]+:\s*/, "");
 }
 
+async function functionErrorMessage(error: { message: string; context?: unknown }) {
+  const context = error.context as { json?: () => Promise<unknown>; text?: () => Promise<string> } | undefined;
+  try {
+    const body = typeof context?.json === "function" ? await context.json() : null;
+    if (body && typeof body === "object" && "error" in body && typeof body.error === "string" && body.error) {
+      return body.error;
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    const text = typeof context?.text === "function" ? await context.text() : "";
+    if (text) {
+      const parsed = JSON.parse(text) as { error?: string; msg?: string };
+      return parsed.error || parsed.msg || text.slice(0, 240);
+    }
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
+
 function one<T>(value: T | T[] | null | undefined): T | null {
   if (!value) return null;
   return Array.isArray(value) ? (value[0] ?? null) : value;
@@ -265,7 +287,8 @@ export async function enterDemo(party: AccountRole) {
     body: { party },
   });
   if (error) {
-    const raw = asError(error, "Could not open the shared demo");
+    const fromBody = await functionErrorMessage(error);
+    const raw = fromBody || asError(error, "Could not open the shared demo");
     throw new Error(
       /failed to send|fetch|cors/i.test(raw)
         ? "Shared demo needs the demo-session Edge Function deployed on this Supabase project."

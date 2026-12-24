@@ -503,4 +503,29 @@ create policy gate_scans_select on public.gate_scans
 -- pgcrypto in the extensions schema, so gen_salt() is not on the SQL path.
 drop function if exists public.gp_seed_demo_user(uuid, text, text, public.account_role);
 
+create or replace function public.gp_mark_demo_profile(
+  p_id uuid,
+  p_name text,
+  p_role public.account_role
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, display_name, role, is_demo)
+  values (p_id, p_name, p_role, true)
+  on conflict (id) do update
+    set display_name = excluded.display_name,
+        role = excluded.role,
+        is_demo = true;
+end;
+$$;
+
+revoke all on function public.gp_mark_demo_profile(uuid, text, public.account_role) from public, anon, authenticated;
+grant execute on function public.gp_mark_demo_profile(uuid, text, public.account_role) to service_role;
+grant all on all tables in schema public to service_role;
 grant execute on function public.gp_require_role(public.account_role) to authenticated;
+
+notify pgrst, 'reload schema';
