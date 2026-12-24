@@ -1,19 +1,19 @@
 ---
 name: Face check R2 videos
-overview: Separate from the admin/kiosk plan. Do not implement until both plans are reviewed. On-device MediaPipe liveness plus SFace embeddings; Supabase stores and rechecks the signature. Review files are compressed still snapshots on private R2 bucket gatepass under reviews/. Prototype only, not payment-grade biometrics.
+overview: Built separately from the admin/kiosk plan. On-device MediaPipe liveness plus SFace embeddings; Supabase stores and rechecks the signature. Review files are compressed still snapshots on private R2 bucket gatepass under reviews/. Prototype only, not payment-grade biometrics.
 todos:
   - id: hold-review
     content: Do not implement until this plan and the admin/kiosk plan are both reviewed
-    status: pending
+    status: completed
   - id: models-liveness
     content: MediaPipe Face Landmarker (one face, blink, head turn) + app RGB flash; SFace ONNX embeddings via onnxruntime-web
-    status: pending
+    status: completed
   - id: rpc-match
     content: Store SFace signatures; server cosine recheck; Demo capture UI and skip-match only for shared demo is_demo; camera-blocked normal accounts see “A camera is required for the face check.”
-    status: pending
+    status: completed
   - id: r2-reviews
     content: Upload compressed stills (start, RGB flash, result) to R2 bucket gatepass under reviews/; admin short-lived GET; no video
-    status: pending
+    status: completed
 isProject: false
 ---
 

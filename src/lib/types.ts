@@ -11,7 +11,8 @@ export type ListingStatus = "active" | "reserved" | "locked" | "sold" | "cancell
 export type TransferStatus = "pending" | "completed" | "expired" | "cancelled";
 export type PaymentStatus = "held" | "released" | "refunded";
 export type CaptureKind = "camera" | "demo";
-export type AccountRole = "seller" | "buyer" | "gate_staff";
+export type AccountRole = "seller" | "buyer" | "gate_staff" | "admin";
+export type DemoParty = "seller" | "buyer" | "gate_staff";
 
 export type ProfileRow = {
   id: string;
@@ -19,6 +20,7 @@ export type ProfileRow = {
   face_enrolled: boolean;
   role: AccountRole;
   is_demo: boolean;
+  deactivated_at?: string | null;
 };
 
 export type GateScanRow = {
@@ -33,8 +35,17 @@ export type GateScanRow = {
 };
 
 export function homeFor(role?: AccountRole) {
+  if (role === "admin") return "admin" as const;
   if (role === "gate_staff") return "liveGate" as const;
   return "arrival" as const;
+}
+
+export function roleLabel(role?: AccountRole, isDemo = false) {
+  if (role === "admin") return "Admin";
+  if (role === "gate_staff") return isDemo ? "Demo gate staff" : "Gate staff";
+  if (role === "seller") return isDemo ? "Demo seller" : "Seller";
+  if (role === "buyer") return isDemo ? "Demo buyer" : "Buyer";
+  return "Account";
 }
 
 export type EventRow = {
@@ -115,6 +126,46 @@ export type PaymentRow = {
   held_until: string;
   created_at: string;
   settled_at: string | null;
+};
+
+export type KioskLinkRow = {
+  id: string;
+  event_id: string;
+  event_name: string;
+  label: string;
+  created_at: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+};
+
+export type KioskSession = {
+  event_id: string;
+  event_name: string;
+  venue: string;
+  starts_at: string;
+};
+
+export type AdminUserRow = {
+  id: string;
+  display_name: string;
+  role: AccountRole;
+  is_demo: boolean;
+  face_enrolled: boolean;
+  deactivated_at: string | null;
+  created_at: string;
+};
+
+export type FaceReviewRow = {
+  id: string;
+  ticket_id: string | null;
+  event_id: string | null;
+  user_id: string | null;
+  capture_kind: CaptureKind;
+  outcome: "pass" | "fail";
+  purpose: string;
+  r2_prefix: string;
+  created_at: string;
+  delete_after: string | null;
 };
 
 export type GateCheckResult = {

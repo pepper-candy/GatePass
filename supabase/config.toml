@@ -1,2 +1,8 @@
 [functions.demo-session]
 verify_jwt = false
+
+[functions.review-upload]
+verify_jwt = false
+
+[functions.review-url]
+verify_jwt = false

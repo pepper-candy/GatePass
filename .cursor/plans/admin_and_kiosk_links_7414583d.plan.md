@@ -1,25 +1,25 @@
 ---
 name: Admin and kiosk links
-overview: "Approved, not for build until the separate face-check / R2 video plan is also reviewed. Seeded login-only admin; events via admin UI or SQL; per-event venue kiosk links; Cover demo kiosk stays a tester shortcut. Seller, buyer, and gate staff stay distinct parties. No R2, video, or face-model work in this plan."
+overview: "Built. Seeded login-only admin; events via admin UI or SQL; per-event venue kiosk links; Cover demo kiosk stays a tester shortcut. Seller, buyer, and gate staff stay distinct parties."
 todos:
   - id: hold-both-plans
     content: Do not implement until this plan and the separate face-check / R2 video plan are both reviewed
-    status: pending
+    status: completed
   - id: restore-role-lock
     content: Keep seller, buyer, and gate_staff as distinct page sets; demo-only switch among Demo seller / Demo buyer / Demo gate staff without signing out
-    status: pending
+    status: completed
   - id: sql-admin-role
     content: "Migration: admin enum, gp_require_admin, kiosk_links, admin RPCs; keep tables insertable via Dashboard SQL; do not split event-manager vs system-admin yet"
-    status: pending
+    status: completed
   - id: seed-admin
     content: "README: seed one dashboard Auth user as admin; public sign-up never creates admin; password never in git; example SQL INSERT for events"
-    status: pending
+    status: completed
   - id: admin-ui
     content: One admin console for events, kiosk links, users, tickets, listings, payments, gate scans; later review can attach here; Cover quiet Admin sign-in
-    status: pending
+    status: completed
   - id: kiosk-link
     content: /kiosk/:token bound to one event; keep Cover Demo kiosk as tester shortcut
-    status: pending
+    status: completed
 isProject: false
 ---
 

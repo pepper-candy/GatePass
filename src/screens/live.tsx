@@ -44,12 +44,13 @@ export function AuthScreen({
   onSignedIn,
 }: {
   onBack: () => void;
-  onSignedIn: () => void;
+  onSignedIn: (role?: import("../lib/types").AccountRole) => void;
 }) {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [signupRole, setSignupRole] = useState<"seller" | "buyer">("buyer");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -62,12 +63,18 @@ export function AuthScreen({
     try {
       const api = await import("../lib/api");
       if (mode === "up") {
-        const result = await api.signUp(email, password, displayName || email.split("@")[0], "buyer");
-        if (result.session) onSignedIn();
+        const result = await api.signUp(
+          email,
+          password,
+          displayName || email.split("@")[0],
+          signupRole,
+        );
+        if (result.session) onSignedIn(signupRole);
         else setInfo("Check email confirmation if your project requires it, then sign in.");
       } else {
-        await api.signIn(email, password);
-        onSignedIn();
+        const signed = await api.signIn(email, password);
+        const profile = signed.user?.id ? await api.loadProfile(signed.user.id) : null;
+        onSignedIn(profile?.role);
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not continue");
@@ -87,9 +94,8 @@ export function AuthScreen({
           {mode === "in" ? "Sign in to GatePass." : "Create a normal account."}
         </h1>
         <p className="mt-2.5 max-w-[335px] text-[9px] leading-[1.5] text-[#637370]">
-          A normal account can register a ticket, buy resale, and list it again. Cover Demo seller,
-          Demo buyer, and Kiosk sign into real shared accounts on the live database — the same
-          tickets and listings every tester sees.
+          Sign up as a seller or a buyer. That role stays on this account. Admin is login-only and
+          never created here. Cover Demo seller, Demo buyer, and Kiosk are shared live accounts.
         </p>
         <div className="mt-4 grid grid-cols-2 rounded-full border border-[#d5dfdd] bg-white p-0.5">
           {(
@@ -113,6 +119,7 @@ export function AuthScreen({
         </div>
         <form className="mt-4 grid gap-2" onSubmit={submit}>
           {mode === "up" && (
+            <>
             <label className="grid gap-1 text-[8px] font-bold text-[#477069]">
               DISPLAY NAME
               <input
@@ -122,6 +129,30 @@ export function AuthScreen({
                 placeholder="Seller A"
               />
             </label>
+            <fieldset className="grid gap-1 text-[8px] font-bold text-[#477069]">
+              ACCOUNT ROLE
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["seller", "buyer"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={signupRole === value}
+                    onClick={() => setSignupRole(value)}
+                    className={`rounded-[3px] border py-2 text-[9px] font-bold ${
+                      signupRole === value
+                        ? "border-[#07182e] bg-[#07182e] text-[#4df5bf]"
+                        : "border-[#d5dfdd] bg-white text-[#5f716d]"
+                    }`}
+                  >
+                    {value === "seller" ? "Seller" : "Buyer"}
+                  </button>
+                ))}
+              </div>
+              <span className="font-medium text-[#637370]">
+                You cannot change this later. Admin is not available on sign-up.
+              </span>
+            </fieldset>
+            </>
           )}
           <label className="grid gap-1 text-[8px] font-bold text-[#477069]">
             EMAIL
@@ -160,6 +191,7 @@ export function AuthScreen({
 
 export function LiveRegisterScreen({
   userId,
+  isDemo = false,
   events,
   initialEventName,
   onBack,
@@ -167,6 +199,7 @@ export function LiveRegisterScreen({
   onRegistered,
 }: {
   userId: string;
+  isDemo?: boolean;
   events: EventRow[];
   initialEventName: string;
   onBack: () => void;
@@ -234,6 +267,7 @@ export function LiveRegisterScreen({
         consent,
         captureKind: capture.kind,
         derivedReference: capture.derivedReference,
+        embedding: capture.embedding,
       });
       onRegistered(ticket);
     } catch (caught) {
@@ -281,6 +315,10 @@ export function LiveRegisterScreen({
           <FaceCapture
             userId={userId}
             subjectId={created.id}
+            isDemo={isDemo}
+            purpose="bind"
+            ticketId={created.id}
+            eventId={created.event_id}
             consent={consent}
             onConsent={setConsent}
             onCaptured={finishBind}
@@ -439,12 +477,14 @@ function toLocalInput(iso?: string) {
 
 export function LiveFaceBindScreen({
   userId,
+  isDemo = false,
   ticket,
   onBack,
   onHome,
   onBound,
 }: {
   userId: string;
+  isDemo?: boolean;
   ticket: TicketRow;
   onBack: () => void;
   onHome: () => void;
@@ -464,6 +504,7 @@ export function LiveFaceBindScreen({
         consent,
         captureKind: result.kind,
         derivedReference: result.derivedReference,
+        embedding: result.embedding,
       });
       onBound(next);
     } catch (caught) {
@@ -487,6 +528,10 @@ export function LiveFaceBindScreen({
         <FaceCapture
           userId={userId}
           subjectId={ticket.id}
+          isDemo={isDemo}
+          purpose="bind"
+          ticketId={ticket.id}
+          eventId={ticket.event_id}
           consent={consent}
           onConsent={setConsent}
           onCaptured={captured}
@@ -577,6 +622,7 @@ export function LivePayScreen({
 
 export function LiveHandoverScreen({
   userId,
+  isDemo = false,
   transfer,
   ticket,
   role,
@@ -585,6 +631,7 @@ export function LiveHandoverScreen({
   onChanged,
 }: {
   userId: string;
+  isDemo?: boolean;
   transfer: TransferRow;
   ticket: TicketRow;
   role: "seller" | "buyer" | "other";
@@ -618,6 +665,7 @@ export function LiveHandoverScreen({
       await api.transferFaceCheck({
         transferId: transfer.id,
         consent,
+        embedding: result.embedding,
         captureKind: result.kind,
         derivedReference: result.derivedReference,
       });
@@ -710,6 +758,10 @@ export function LiveHandoverScreen({
           <FaceCapture
             userId={userId}
             subjectId={transfer.id}
+            isDemo={isDemo}
+            purpose={role === "seller" ? "resale_seller" : "resale_buyer"}
+            ticketId={ticket.id}
+            eventId={ticket.event_id}
             consent={consent}
             onConsent={setConsent}
             onCaptured={captured}
@@ -741,7 +793,10 @@ export function LiveHandoverScreen({
 
 export function LiveGateScreen({
   userId,
+  isDemo = false,
+  eventName,
   presetQr,
+  kioskToken,
   onBack,
   onHome,
   onChecked,
@@ -749,7 +804,10 @@ export function LiveGateScreen({
   onAccount,
 }: {
   userId: string;
+  isDemo?: boolean;
+  eventName?: string;
   presetQr: string;
+  kioskToken?: string;
   onBack: () => void;
   onHome: () => void;
   onChecked?: () => void;
@@ -782,6 +840,8 @@ export function LiveGateScreen({
         consent,
         captureKind: capture.kind,
         derivedReference: capture.derivedReference,
+        kioskToken,
+        embedding: capture.embedding,
       });
       setResult(next);
       onChecked?.();
@@ -805,7 +865,7 @@ export function LiveGateScreen({
         <div className={`gate-check${result && !admitted ? " is-reject" : ""}`}>
           {admitted ? <CheckIcon /> : result ? <AlertIcon /> : <FaceScanIcon />}
         </div>
-        <p className="eyebrow">Gate staff · venue-side</p>
+        <p className="eyebrow">{eventName ? `${eventName} · event kiosk` : "Gate staff · venue-side"}</p>
         <h1>
           {result ? (admitted ? "Entry verified." : "Entry blocked.") : "Present QR + face."}
         </h1>
@@ -825,6 +885,9 @@ export function LiveGateScreen({
         <FaceCapture
           userId={userId}
           subjectId={payload || "gate"}
+          isDemo={isDemo}
+          purpose="gate"
+          kioskToken={kioskToken}
           consent={consent}
           onConsent={setConsent}
           onCaptured={setCapture}
@@ -952,13 +1015,21 @@ export function AccountScreen({
   onGate?: () => void;
   onHistory?: () => void;
 }) {
-  const partyLabel = profile?.is_demo
-    ? profile.role === "seller"
-      ? "Demo seller"
-      : profile.role === "gate_staff"
-        ? "Demo gate staff"
-        : "Demo buyer"
-    : "Normal user";
+  const partyLabel = profile
+    ? profile.role === "admin"
+      ? "Admin"
+      : profile.is_demo
+        ? profile.role === "seller"
+          ? "Demo seller"
+          : profile.role === "gate_staff"
+            ? "Demo gate staff"
+            : "Demo buyer"
+        : profile.role === "seller"
+          ? "Seller"
+          : profile.role === "gate_staff"
+            ? "Gate staff"
+            : "Buyer"
+    : "Account";
   return (
     <div className="screen register-screen">
       <LiveFlowHeader title="Account" onBack={onHome} onHome={onHome} />
@@ -984,11 +1055,15 @@ export function AccountScreen({
           </div>
         </section>
         <p className="mt-3 text-[8px] leading-[1.45] text-[#61716e]">
-          {profile?.role === "gate_staff"
-            ? "Venue kiosk account. Scans write to the live gate_scans table. Leave demo and pick Demo seller or Demo buyer on cover for the fan app."
+          {profile?.role === "admin"
+            ? "Login-only operator. Events, kiosk links, users, tickets, listings, payments, scans, and review snapshots."
+            : profile?.role === "gate_staff"
+            ? "Venue kiosk account. Scans write to the live gate_scans table. Shared demo can switch party without signing out."
             : profile?.is_demo
-              ? "This is a real account on the live database. Register, buy, and resell here and every tester sees those rows."
-              : "This is a normal GatePass user. Register a ticket, buy resale, and list it again from the same account."}
+              ? "This is a real shared demo account on the live database. Use the switcher to change Demo seller, Demo buyer, or Demo gate staff without signing out."
+              : profile?.role === "seller"
+                ? "Seller account. Register already-bought tickets, bind a face, and list for resale. You cannot switch to buyer from this account."
+                : "Buyer account. Browse face-bound listings and pay. You cannot register or list from this account."}
         </p>
         {profile?.role === "gate_staff" && onHistory && (
           <button className="wallet-list-action mt-3" onClick={onHistory}>

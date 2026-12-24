@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { DemoParty } from "../lib/types";
 
 type IconProps = { className?: string };
 
@@ -196,6 +197,37 @@ export function StatusBanner({
     <p className={`mt-2 rounded-[3px_3px_12px_3px] border px-3 py-2 text-[8px] leading-[1.45] ${palette}`}>
       {children}
     </p>
+  );
+}
+
+export function DemoSwitcher({
+  current,
+  busy,
+  onSwitch,
+}: {
+  current: DemoParty;
+  busy?: boolean;
+  onSwitch: (party: DemoParty) => void;
+}) {
+  const parties: Array<{ id: DemoParty; label: string }> = [
+    { id: "seller", label: "Demo seller" },
+    { id: "buyer", label: "Demo buyer" },
+    { id: "gate_staff", label: "Demo gate staff" },
+  ];
+  return (
+    <div className="demo-switcher" role="group" aria-label="Switch shared demo party">
+      {parties.map((party) => (
+        <button
+          key={party.id}
+          type="button"
+          disabled={busy || current === party.id}
+          aria-pressed={current === party.id}
+          onClick={() => onSwitch(party.id)}
+        >
+          {party.label}
+        </button>
+      ))}
+    </div>
   );
 }
 

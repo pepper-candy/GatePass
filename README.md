@@ -2,17 +2,21 @@
 
 Venue-side check for concert resale in Hong Kong. Register an already-bought ticket, bind it to a face, resell it, hold payment until 24 hours after the show, and admit only the current face-bound owner at the gate.
 
-This is a local prototype. It is not a primary ticket shop, not connected to Cityline / URBTIX / HKTIX APIs, and not a licensed payment product.
+This is a local prototype. It is not a primary ticket shop, not connected to Cityline / URBTIX / HKTIX APIs, and not a licensed payment product. It does **not** claim payment-grade face verification.
 
 ## What you must do
 
 1. Create (or open) a [Supabase](https://supabase.com) project. The app already expects keys in `.env.local`.
-2. Run **both** SQL migrations in the Supabase SQL editor, in order.
-3. Deploy the `demo-session` Edge Function (required for Demo seller / Demo buyer / Kiosk).
-4. Turn **off** Confirm email: Authentication → Sign In / Providers → Email. That is only so **Sign in** testers can log in without a mailbox. Do **not** Add user for the shared demo.
-5. Optional: create **one** normal account in the app (Sign in card). That user can register, buy, and resell. Do not create `demo-seller@` / `demo-buyer@` / `demo-gate@` in Authentication → Users.
+2. Run **every** SQL file in `supabase/migrations/` in filename order (see commands below). Do not skip `20241224180000` before `20241224181000`.
+3. Deploy Edge Functions: `demo-session`, `review-upload`, `review-url`.
+4. Turn **off** Confirm email: Authentication → Sign In / Providers → Email. That is only so **Sign in** testers can log in without a mailbox. Do **not** Add user for the shared demo emails.
+5. Seed **one admin** in the dashboard (password stays out of git). Public sign-up never creates admin.
+6. Set R2 secrets on Edge Functions only (bucket `gatepass` already exists). Do not put them in `.env.local`.
+7. Optional: download the two model files into `public/models/` (the app can also load them from public URLs).
 
-Cover **Demo seller**, **Demo buyer**, and **Kiosk** sign into **real Auth users** on this Supabase project (`demo-seller@`, `demo-buyer@`, `demo-gate@`). Registering, buying, listing, paying, and gate scans write to the **main database**. They are not a sandbox. Use them so you do not create extra accounts; expect those rows to show up for every tester.
+The browser only uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never put the service role key, R2 keys, or any other secret in frontend code, `VITE_*`, or `.env.local`.
+
+Cover **Demo seller**, **Demo buyer**, and **Kiosk** sign into **real Auth users** (`demo-seller@`, `demo-buyer@`, `demo-gate@`). They write to the **main database**. Only that shared demo can switch among those three without signing out. Admin is not on the switcher. A normal signed-in seller or buyer stays on its own pages.
 
 ## Install and run (Windows PowerShell)
 
@@ -39,80 +43,145 @@ npm run dev
 
 Open the URL Vite prints (default `http://localhost:5173`).
 
-On a phone browser on the same network, the app fills the screen.
+## Apply SQL (run in this order)
 
-## Supabase migration
-
-1. Open the Supabase dashboard → SQL Editor.
-2. Paste and run every file in `supabase/migrations/` in filename order.
-
-That creates tables, Row Level Security, RPCs, and immutable `profiles.role` / `is_demo`. The three shared demo users are created on first cover demo entrance, not by this SQL.
-
-The browser only uses the URL and publishable key. The service role key must never go in frontend code or `.env.local`.
-
-## Deploy Continue as demo
-
-The shared demo signs into the seeded parties through an Edge Function that uses the **service role only on the server**.
-
-1. Install the [Supabase CLI](https://supabase.com/docs/guides/cli) and log in.
-2. Link the project, then deploy:
+Open Supabase → SQL Editor, or from PowerShell after `npx supabase login` and `npx supabase link`:
 
 ```powershell
-npx supabase functions deploy demo-session
+cd C:\Users\mongk\Desktop\tnf_working\GatePass
+Get-Content supabase\migrations\20241224120000_init.sql | npx supabase db query
+Get-Content supabase\migrations\20241224140000_roles_and_demo.sql | npx supabase db query
+Get-Content supabase\migrations\20241224150000_demo_profile_rpc.sql | npx supabase db query
+Get-Content supabase\migrations\20241224160000_open_user_actions.sql | npx supabase db query
+Get-Content supabase\migrations\20241224170000_pgcrypto_qr_token.sql | npx supabase db query
+Get-Content supabase\migrations\20241224180000_account_role_admin.sql | npx supabase db query
+Get-Content supabase\migrations\20241224181000_admin_and_kiosk.sql | npx supabase db query
+Get-Content supabase\migrations\20241224190000_face_embeddings_and_reviews.sql | npx supabase db query
 ```
 
-`supabase/config.toml` sets `verify_jwt = false` for this function so the cover screen can call it before a session exists. Hosted functions already receive `SUPABASE_SERVICE_ROLE_KEY`; do not copy that key into `.env.local`.
+If `20000`–`170000` are already applied, run **only** the last three:
 
-Until this function is deployed, the three cover demo entries will fail. Normal email/password accounts still work.
+```powershell
+Get-Content supabase\migrations\20241224180000_account_role_admin.sql | npx supabase db query
+Get-Content supabase\migrations\20241224181000_admin_and_kiosk.sql | npx supabase db query
+Get-Content supabase\migrations\20241224190000_face_embeddings_and_reviews.sql | npx supabase db query
+```
 
-## Testing (shared demo — preferred)
+`180000` only adds the `admin` enum value. Finish it before `181000`. Do not rename the existing `2024*` files.
 
-The cover has three live-account buttons. Pick the party you need; there is no in-app switcher.
+Events stay insertable from the SQL editor (Postgres bypasses RLS). Example:
 
-1. Cover → **Demo seller**. Anything you register or list is in the live database for every tester.
-2. Register an already-bought ticket, bind a face (camera, or **Demo capture** if the camera is blocked), list it. Seller fee is HK$0.
-3. Sign out (Leave demo on Account) back to cover, then **Demo buyer**. Open the listing. Pay the listing price plus HK$30. Payment is simulated and held.
-4. Leave demo, enter **Demo seller** for the seller live face check, then **Demo buyer** for the buyer check. For a physical ticket already in hand, both must finish within 15 minutes. Tester control: **Simulate 15-minute expiry**.
-5. The ticket moves to the Demo buyer wallet. The seller’s old QR is revoked.
-6. Cover → **Kiosk**. Paste the buyer QR, complete the face check, admit once. Second use fails. The seller’s old QR is rejected with a plain-language reason. Scan history is on the History tab.
-7. Leave demo, enter **Demo seller** or **Demo buyer**. On that listing/pass, **simulate 24 hours after the show**. If entry succeeded, seller payout is released. If entry failed, the buyer is refunded.
-8. Refresh. The same rows are still in Supabase. They never appear in a normal signed-in wallet.
+```sql
+insert into public.events (
+  name, venue, location, starts_at, photo_url, primary_platform, backup_face_entry, face_value_hkd
+) values (
+  'Example Live',
+  'AsiaWorld-Expo',
+  'Hong Kong',
+  '2026-06-20 20:00:00+08',
+  null,
+  'External',
+  false,
+  880
+);
+```
 
-**Leave demo** is on Account and returns to the cover. Normal accounts cannot change `profiles.role` from the browser.
+## Seed one admin (dashboard, by hand)
 
-Uncollected physical tickets cannot start a new resale inside 72 hours before the event. That cutoff is shown on the listing screen.
+1. Authentication → Users → Add user: email + password you choose. Confirm the email. **Do not** put this password in git.
+2. SQL editor:
 
-## Normal accounts (one role each)
+```sql
+update public.profiles
+set role = 'admin', is_demo = false
+where id = (
+  select id from auth.users where email = 'you@your-admin-email'
+);
+```
 
-A normal signed-in user gets the fan app and can register, buy, and resell. **Kiosk** is a separate gate screen (QR + face). Developers open it from the cover, without making a staff account.
+If the profile row is missing, insert it with that `auth.users.id`, `role = 'admin'`, `is_demo = false`.
+
+Public sign-up only creates **seller** or **buyer**. It never assigns `admin` or `gate_staff`.
+
+## Deploy Edge Functions
+
+```powershell
+cd C:\Users\mongk\Desktop\tnf_working\GatePass
+npx supabase functions deploy demo-session
+npx supabase functions deploy review-upload
+npx supabase functions deploy review-url
+```
+
+`demo-session` already uses the hosted service role. Do not copy that key into `.env.local`.
+
+## R2 (existing private bucket `gatepass`)
+
+Do **not** create the bucket again. Objects go under `reviews/{review_id}/start.jpg`, `flash.jpg`, `result.jpg`.
+
+Set these as **Supabase Edge Function secrets** (Project Settings → Edge Functions → Secrets, or CLI). Never in `.env.local` or `VITE_*`:
+
+```
+R2_ACCOUNT_ID
+R2_ACCESS_KEY_ID
+R2_SECRET_ACCESS_KEY
+R2_BUCKET=gatepass
+```
+
+CLI:
+
+```powershell
+npx supabase secrets set R2_ACCOUNT_ID=your_account_id
+npx supabase secrets set R2_ACCESS_KEY_ID=your_access_key
+npx supabase secrets set R2_SECRET_ACCESS_KEY=your_secret
+npx supabase secrets set R2_BUCKET=gatepass
+```
+
+Review stills are compressed JPEGs (start, RGB flash, result) for **pass and fail**. There is no video and no MediaRecorder. `delete_after` is event start + 14 days.
+
+## Face-check models
+
+- **MediaPipe Face Landmarker** (`face_landmarker.task`, Apache 2.0): one face, blink, small head turn. Landmarks are **not** the signature.
+- **OpenCV Zoo SFace** (`face_recognition_sface_2021dec.onnx`, normal 2021dec, not quantized) via ONNX Runtime Web: this **is** the face signature. Directory labelled Apache 2.0; training-data provenance is not a cleared commercial biometric licence.
+- **RGB colour flash**: GatePass app code. A held-up photo should fail.
+
+See `public/models/LICENCES.md`. InsightFace `buffalo_*` is not used. The matcher is cosine similarity ≥ 0.36 on the server. Demo capture skips that match **only** when `profiles.is_demo` is true.
+
+## Testing — admin and kiosk
+
+1. Cover → **Admin sign-in** with the seeded admin. Land on the console (events, kiosk links, users, tickets, listings, payments, scans, review snapshots).
+2. Create an event in the UI, or run the example `INSERT` above.
+3. Kiosk links → mint for that event. Copy the URL shown once (`/kiosk/<token>`). Open it in another tab. It is bound to that event; a ticket for a different event is rejected.
+4. Cover → **Kiosk** still opens the shared `demo-gate@` tester shortcut (not event-scoped).
+5. Cover → **Sign in** → create a **seller** account. You stay on seller pages (register / list / seller wallet). You cannot switch to buyer without signing out and using a different account.
+6. Sign out, create a **buyer** account. Browse / pay / buyer wallet only.
+7. Cover → **Demo seller**. Use the **demo switcher** to Demo buyer and Demo gate staff without signing out. Admin is not on that switcher. A normal account never sees the switcher.
+
+## Testing — face check and R2
+
+1. Demo seller (or a seller account with a camera): register a ticket, consent, **Start face check**. Look at the phone (one face, blink, small head turn, RGB flash). Same person then at the kiosk **passes**.
+2. A different person at the gate or on the seller resale check **fails**. Server cosine is the decision, not “string length ≥ 8”.
+3. A phone/photo held up should fail the live check (no blink / RGB mismatch).
+4. Pass **and** fail both upload start / flash / result stills. Admin → Review snapshots → open the three stills (short-lived GET).
+5. Shared demo may use labelled **Demo capture**. A **normal** account never sees that button. If the camera is blocked on a normal account, the copy is **“A camera is required for the face check.”**
+
+## Shared demo (preferred for the full resale path)
+
+1. Cover → **Demo seller**. Register, bind, list. Seller fee HK$0.
+2. Switch to **Demo buyer** (no sign-out). Open the listing. Pay listing price + HK$30. Payment is simulated and held.
+3. Switch to **Demo seller** for the seller live face check, then **Demo buyer** for the buyer check. Physical in-hand: 15-minute window. Tester: **Simulate 15-minute expiry**.
+4. Ticket moves to the Demo buyer wallet. Seller’s old QR is revoked.
+5. Cover **Kiosk** or an event `/kiosk/:token`. Paste buyer QR, complete the face check, admit once. Second use fails.
+6. Simulate 24 hours after the show on the payment card.
+
+**Leave demo** is on Account. Uncollected physical tickets cannot start a new resale inside 72 hours before the event.
 
 ## Page map
 
-**Fan app (normal user, Demo seller, Demo buyer):** Figma Arrival home (Sell · Wallet · Account), event detail, register, wallet, sell, buy, transfers.
-
-**Venue kiosk (Demo gate staff):** Gate check (QR + face) and scan history. This is the screen that would sit at the venue.
-
-## Screens connected to Supabase
-
-- Sign in / sign up (normal user)
-- Cover Demo seller / Demo buyer / Kiosk (live shared accounts, no extra sign-up)
-- Register your already-bought ticket
-- Face bind (camera or labelled demo capture)
-- Wallet (status: registered, face-bound, listed, transfer pending, owned, used, refunded)
-- List for resale
-- Marketplace browse and reserve
-- Simulated payment (held / released / refunded)
-- Dual live face check, including the 15-minute in-hand window
-- Gate check and scan history
-- Tester “24 hours after the show” on the listing/pass payment card
+- **Seller:** Arrival (Register / Sell), register, face bind, seller wallet, list.
+- **Buyer:** Arrival (Browse), marketplace, pay, buyer wallet, purchases.
+- **Gate staff:** Cover Demo kiosk, or `/kiosk/:token` for a real event.
+- **Admin:** Console only.
 
 ## Still demo-only (visual, not wired)
 
-- Fan club / queue priority / Credit jar
-- Volunteer, POAP, club benefits
-- Primary-sale looking event cards (GatePass does not sell first-hand tickets)
-- Licensed-escrow / NFT / social-credit labels that remain in the original Figma copy on those demo screens
-
-## Face capture
-
-The prototype stores only a derived SHA-256 reference, not a production biometric, and does not ask for HKID. Consent is required before the camera starts.
+Fan club / queue priority / Credit jar, volunteer, POAP, primary-sale looking cards. No NFT, social credit, fan-club credit, or HKID in this product.

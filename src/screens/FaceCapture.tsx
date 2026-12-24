@@ -1,10 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { deriveDemoReference, deriveFromFrame, type FaceCaptureResult } from "../lib/face";
+import * as api from "../lib/api";
+import { demoEmbedding, hashEmbedding, type FaceCaptureResult } from "../lib/face";
+import { embedFace } from "../lib/faceEmbed";
+import {
+  bothEyesBlinking,
+  detectFaces,
+  dominantChannel,
+  faceBox,
+  faceCount,
+  faceInsideGuide,
+  loadFaceLandmarker,
+  meanRgb,
+  shuffledRgb,
+  yawDegrees,
+} from "../lib/faceLiveness";
 import { CheckIcon, FaceScanIcon, UserIcon } from "../ui/chrome";
+
+type Step = "look" | "blink" | "turn" | "return" | "flash" | "done";
+
+const FLASH_MS = 420;
 
 export function FaceCapture({
   userId,
   subjectId,
+  isDemo = false,
+  purpose = "check",
+  ticketId,
+  eventId,
+  kioskToken,
   consent,
   onConsent,
   onCaptured,
@@ -12,6 +35,11 @@ export function FaceCapture({
 }: {
   userId: string;
   subjectId: string;
+  isDemo?: boolean;
+  purpose?: string;
+  ticketId?: string;
+  eventId?: string;
+  kioskToken?: string;
   consent: boolean;
   onConsent: (value: boolean) => void;
   onCaptured: (result: FaceCaptureResult) => void;
@@ -22,7 +50,11 @@ export function FaceCapture({
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraBlocked, setCameraBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
+  const [step, setStep] = useState<Step>("look");
+  const [flashColor, setFlashColor] = useState<"r" | "g" | "b" | null>(null);
+  const [prompt, setPrompt] = useState("Look at the phone.");
 
   useEffect(() => {
     if (!consent) return;
@@ -30,16 +62,14 @@ export function FaceCapture({
     setCameraBlocked(false);
     setCameraReady(false);
     navigator.mediaDevices
-      ?.getUserMedia({ video: { facingMode: "user" }, audio: false })
+      ?.getUserMedia({ video: { facingMode: "user", width: 640, height: 480 }, audio: false })
       .then((stream) => {
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
         streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
+        if (videoRef.current) videoRef.current.srcObject = stream;
         setCameraReady(true);
       })
       .catch(() => {
@@ -52,17 +82,174 @@ export function FaceCapture({
     };
   }, [consent]);
 
-  async function captureCamera() {
+  function snapJpeg(overlay?: string) {
+    const video = videoRef.current;
+    if (!video) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth || 320;
+    canvas.height = video.videoHeight || 240;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (overlay) {
+      ctx.fillStyle = overlay;
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = 1;
+    }
+    return new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.62);
+    });
+  }
+
+  async function uploadStills(
+    outcome: "pass" | "fail",
+    kind: FaceCaptureResult["kind"],
+    stills: { start: Blob | null; flash: Blob | null; result: Blob | null },
+  ) {
+    try {
+      const created = await api.createFaceReview({
+        ticketId,
+        eventId,
+        captureKind: kind,
+        outcome,
+        purpose,
+      });
+      const slots = [
+        ["start", stills.start],
+        ["flash", stills.flash],
+        ["result", stills.result],
+      ] as const;
+      for (const [slot, blob] of slots) {
+        if (!blob) continue;
+        await api.reviewUpload({ reviewId: created.id, slot, blob });
+      }
+    } catch {
+      /* Review upload is evidence only; match already decided. */
+      void kioskToken;
+    }
+  }
+
+  async function finishFail(message: string, stills: { start: Blob | null; flash: Blob | null; result: Blob | null }) {
+    setError(message);
+    setRunning(false);
+    setBusy(false);
+    setFlashColor(null);
+    const resultBlob = stills.result ?? (await snapJpeg());
+    void uploadStills("fail", "camera", { ...stills, result: resultBlob });
+  }
+
+  async function runCheck() {
     if (!videoRef.current) return;
     setBusy(true);
+    setRunning(true);
     setError("");
+    setStep("look");
+    setPrompt("Look at the phone.");
     try {
-      const derivedReference = await deriveFromFrame(videoRef.current);
-      onCaptured({ kind: "camera", derivedReference });
+      await loadFaceLandmarker();
+      const startStill = await snapJpeg();
+      let blinked = false;
+      let turned = false;
+      let returned = false;
+      const turnStarted = Date.now();
+      while (Date.now() - turnStarted < 12000) {
+        const result = detectFaces(videoRef.current, performance.now());
+        const count = faceCount(result);
+        if (count !== 1 || !faceInsideGuide(result)) {
+          setPrompt("Keep one face inside the oval.");
+          await wait(80);
+          continue;
+        }
+        if (!blinked) {
+          setStep("blink");
+          setPrompt("Look at the phone.");
+          if (bothEyesBlinking(result)) blinked = true;
+        } else if (!turned) {
+          setStep("turn");
+          setPrompt("Look at the phone.");
+          if (Math.abs(yawDegrees(result)) > 12) turned = true;
+        } else if (!returned) {
+          setStep("return");
+          setPrompt("Look at the phone.");
+          if (Math.abs(yawDegrees(result)) < 8) returned = true;
+        } else {
+          break;
+        }
+        await wait(80);
+      }
+      if (!blinked || !turned || !returned) {
+        await finishFail("Live check did not finish. Try again looking at the phone.", {
+          start: startStill,
+          flash: null,
+          result: await snapJpeg(),
+        });
+        return;
+      }
+
+      const sequence = shuffledRgb();
+      const seen: Array<"r" | "g" | "b"> = [];
+      let flashStill: Blob | null = null;
+      setStep("flash");
+      for (const color of sequence) {
+        setFlashColor(color);
+        await wait(FLASH_MS);
+        const box = (() => {
+          const detected = detectFaces(videoRef.current!, performance.now());
+          return faceBox(detected, videoRef.current!.videoWidth || 320, videoRef.current!.videoHeight || 240);
+        })();
+        if (!box) {
+          await finishFail("Keep your face in the oval during the colour flash.", {
+            start: startStill,
+            flash: flashStill,
+            result: await snapJpeg(cssFlash(color)),
+          });
+          return;
+        }
+        const crop = sampleBox(videoRef.current, box);
+        seen.push(dominantChannel(meanRgb(crop)));
+        if (color === sequence[1]) flashStill = await snapJpeg(cssFlash(color));
+      }
+      setFlashColor(null);
+      if (seen.join("") !== sequence.join("")) {
+        await finishFail("The colour flash did not match. A held-up photo usually fails this step.", {
+          start: startStill,
+          flash: flashStill,
+          result: await snapJpeg(),
+        });
+        return;
+      }
+
+      const detected = detectFaces(videoRef.current, performance.now());
+      if (faceCount(detected) !== 1) {
+        await finishFail("Exactly one face is required.", {
+          start: startStill,
+          flash: flashStill,
+          result: await snapJpeg(),
+        });
+        return;
+      }
+      const box = faceBox(detected, videoRef.current.videoWidth || 320, videoRef.current.videoHeight || 240);
+      if (!box) throw new Error("Could not crop the face");
+      const embedding = await embedFace(videoRef.current, box);
+      const derivedReference = await hashEmbedding(embedding);
+      const resultStill = await snapJpeg();
+      setStep("done");
+      setPrompt("Pass");
+      const payload: FaceCaptureResult = {
+        kind: "camera",
+        derivedReference,
+        embedding,
+        outcome: "pass",
+      };
+      void uploadStills("pass", "camera", { start: startStill, flash: flashStill, result: resultStill });
+      onCaptured(payload);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not capture a frame");
+      setError(caught instanceof Error ? caught.message : "Face check failed");
     } finally {
+      setRunning(false);
       setBusy(false);
+      setFlashColor(null);
     }
   }
 
@@ -70,8 +257,9 @@ export function FaceCapture({
     setBusy(true);
     setError("");
     try {
-      const derivedReference = await deriveDemoReference(userId, subjectId);
-      onCaptured({ kind: "demo", derivedReference });
+      const embedding = await demoEmbedding(userId, subjectId);
+      const derivedReference = await hashEmbedding(embedding);
+      onCaptured({ kind: "demo", derivedReference, embedding, outcome: "pass" });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Demo capture failed");
     } finally {
@@ -83,7 +271,8 @@ export function FaceCapture({
     <section className="mt-2.5 rounded-[3px_3px_16px_3px] bg-[#07182e] p-3.5 text-white">
       <strong className="block font-['Space_Grotesk'] text-[13px] leading-tight">{heading}</strong>
       <p className="mt-1 text-[7.5px] leading-[1.4] text-[#a9bcc0]">
-        Prototype only: a derived reference is stored, not production biometrics. No HKID.
+        Prototype only — not payment-grade face verification. A few review images may be kept for
+        admin review. No HKID. Landmarks are a guide; the signature is an SFace embedding.
       </p>
 
       <label className="register-consent register-consent--on-navy mt-3">
@@ -91,7 +280,7 @@ export function FaceCapture({
         <span className="register-consent-box">{consent && <CheckIcon />}</span>
         <span>
           I consent to a venue-side face check for this ticket. Camera starts only after this box is
-          checked.
+          checked. A few review images may be kept for admin review.
         </span>
       </label>
 
@@ -117,43 +306,81 @@ export function FaceCapture({
               ) : (
                 <UserIcon />
               )}
+              {flashColor && (
+                <span
+                  className="face-flash"
+                  style={{
+                    background:
+                      flashColor === "r" ? "#ff2d2d" : flashColor === "g" ? "#22c55e" : "#2563eb",
+                  }}
+                />
+              )}
               <span className="face-guide" />
             </div>
           </div>
 
-          {cameraBlocked && (
+          {running && <p className="face-step">{prompt}</p>}
+
+          {cameraBlocked && isDemo && (
             <p className="mt-2 text-[7.5px] leading-[1.4] text-[#ffd36b]">
-              Camera is blocked in this browser. Use the labelled demo capture to finish the flow.
+              Camera is blocked. Shared demo may use labelled Demo capture. It is not a real face
+              check.
+            </p>
+          )}
+          {cameraBlocked && !isDemo && (
+            <p className="mt-2 text-[7.5px] leading-[1.4] text-[#ffd36b]">
+              A camera is required for the face check.
             </p>
           )}
 
           {error && <p className="mt-2 text-[7.5px] text-[#ffb3c7]">{error}</p>}
 
-          <div className="mt-3 grid grid-cols-2 gap-1.5">
+          <div className={`mt-3 grid gap-1.5 ${isDemo ? "grid-cols-2" : "grid-cols-1"}`}>
             <button
               type="button"
               disabled={!cameraReady || busy}
-              onClick={captureCamera}
+              onClick={() => void runCheck()}
               className="rounded-[3px] bg-[#4df5bf] py-2 text-[8px] font-bold text-[#07182e] disabled:bg-[#173552] disabled:text-[#a9bcc0]"
             >
               <FaceScanIcon className="mr-1 inline h-3.5 w-3.5 align-[-3px]" />
-              {busy ? "Capturing…" : "Capture frame"}
+              {busy ? "Checking…" : "Start face check"}
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={captureDemo}
-              className="rounded-[3px] border border-[#4df5bf]/40 py-2 text-[8px] font-bold text-[#4df5bf]"
-            >
-              Demo capture
-            </button>
+            {isDemo && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void captureDemo()}
+                className="rounded-[3px] border border-[#4df5bf]/40 py-2 text-[8px] font-bold text-[#4df5bf]"
+              >
+                Demo capture
+              </button>
+            )}
           </div>
-          <p className="mt-1.5 text-center text-[7px] text-[#7f93a0]">
-            Demo capture is for testers when the camera is unavailable. It is clearly labelled and is
-            not a real biometric.
-          </p>
+          {isDemo && (
+            <p className="mt-1.5 text-center text-[7px] text-[#7f93a0]">
+              Demo capture is labelled and is not a real face check. It is only for the shared demo.
+            </p>
+          )}
         </>
       )}
     </section>
   );
+}
+
+function wait(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function cssFlash(color: "r" | "g" | "b") {
+  return color === "r" ? "rgba(255,45,45,0.45)" : color === "g" ? "rgba(34,197,94,0.45)" : "rgba(37,99,235,0.45)";
+}
+
+function sampleBox(video: HTMLVideoElement, box: { x: number; y: number; w: number; h: number }) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(16, Math.floor(box.w));
+  canvas.height = Math.max(16, Math.floor(box.h));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not sample the face");
+  ctx.drawImage(video, box.x, box.y, box.w, box.h, 0, 0, canvas.width, canvas.height);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }

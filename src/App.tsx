@@ -10,14 +10,17 @@ import {
   statusLabel,
   ticketCaseFromType,
   type AccountRole,
+  type DemoParty,
   type EventRow,
   type GateScanRow,
+  type KioskSession,
   type ListingRow,
   type PaymentRow,
   type ProfileRow,
   type TicketRow,
   type TransferRow,
 } from "./lib/types";
+import { AdminConsole } from "./screens/admin";
 import {
   AccountScreen,
   AuthScreen,
@@ -32,7 +35,7 @@ import {
   PaymentStateCard,
   TransferListScreen,
 } from "./screens/live";
-import { LoadingBlock, StatusBanner } from "./ui/chrome";
+import { DemoSwitcher, LoadingBlock, StatusBanner } from "./ui/chrome";
 
 type IconProps = { className?: string };
 
@@ -267,20 +270,28 @@ function TicketMark({ light = false }: { light?: boolean }) {
 
 function ArrivalHeader({
   signedIn,
+  party = "seller",
   onSignIn,
   onResale,
+  onBrowse,
   onMyTicket,
 }: {
   signedIn: boolean;
+  party?: "seller" | "buyer";
   onSignIn: () => void;
   onResale: () => void;
+  onBrowse?: () => void;
   onMyTicket: () => void;
 }) {
   return (
     <header className="arrival-header">
       <TicketMark />
       <nav className="arrival-nav" aria-label="Main navigation">
-        <button onClick={onResale}>Sell</button>
+        {party === "buyer" ? (
+          <button onClick={onBrowse}>Browse</button>
+        ) : (
+          <button onClick={onResale}>Sell</button>
+        )}
         <button onClick={onMyTicket}>Wallet</button>
         <button className="sign-in" onClick={onSignIn}>
           {signedIn ? "Account" : "Sign in"}
@@ -300,18 +311,22 @@ const levelHeadline: Record<number, string> = {
 function ArrivalScreen({
   fanClubLevel,
   signedIn,
+  party = "seller",
   onSearch,
   onSignIn,
   onResale,
+  onBrowse,
   onMyTicket,
   onBenefits,
   onRegister,
 }: {
   fanClubLevel: number;
   signedIn: boolean;
+  party?: "seller" | "buyer";
   onSearch: (query: string) => void;
   onSignIn: () => void;
   onResale: () => void;
+  onBrowse?: () => void;
   onMyTicket: () => void;
   onBenefits: () => void;
   onRegister: () => void;
@@ -327,7 +342,14 @@ function ArrivalScreen({
 
   return (
     <div className="screen arrival-screen">
-      <ArrivalHeader signedIn={signedIn} onSignIn={onSignIn} onResale={onResale} onMyTicket={onMyTicket} />
+      <ArrivalHeader
+        signedIn={signedIn}
+        party={party}
+        onSignIn={onSignIn}
+        onResale={onResale}
+        onBrowse={onBrowse}
+        onMyTicket={onMyTicket}
+      />
       <main className="arrival-main">
         <div className="arrival-intro">
           <div className="arrival-copy">
@@ -342,6 +364,26 @@ function ArrivalScreen({
         </div>
 
         <div className="arrival-actions">
+          {party === "buyer" ? (
+            <button
+              className="rounded-[3px_3px_14px_3px] border border-[#07182e] bg-[#07182e] p-3 text-left text-white transition-transform active:scale-[0.98]"
+              onClick={onBrowse}
+            >
+              <span className="flex items-center justify-between">
+                <SendIcon className="h-5 w-5 text-[#4df5bf]" />
+                <small className="rounded-full border border-[#4df5bf]/40 px-1.5 py-0.5 font-['Space_Grotesk'] text-[6px] font-bold tracking-[0.08em] text-[#4df5bf]">
+                  HK$30 BUYER FEE
+                </small>
+              </span>
+              <strong className="mt-3 block font-['Space_Grotesk'] text-[13px] leading-[1.05] tracking-[-0.02em]">
+                Browse resale
+              </strong>
+              <small className="mt-1 block text-[7px] leading-[1.35] text-[#a9bcc0]">
+                Buy a face-bound seat. Payment held until 24 hours after the show.
+              </small>
+            </button>
+          ) : (
+            <>
           <button
             className="rounded-[3px_3px_14px_3px] border border-[#07182e] bg-[#07182e] p-3 text-left text-white transition-transform active:scale-[0.98]"
             onClick={onRegister}
@@ -376,6 +418,8 @@ function ArrivalScreen({
               Face-bound resale
             </small>
           </button>
+            </>
+          )}
         </div>
 
         <section className="arrival-club mt-3 rounded-[3px_3px_16px_3px] border border-[#cbdad6] bg-white p-3.5 shadow-[0_8px_22px_rgba(7,24,46,0.05)]">
@@ -736,6 +780,7 @@ function EventHeader({
 function EventScreen({
   event,
   heldCount,
+  party = "seller",
   onBack,
   onNotice,
   onBrowseResale,
@@ -746,6 +791,7 @@ function EventScreen({
 }: {
   event: EventData;
   heldCount: number;
+  party?: "seller" | "buyer";
   onBack: () => void;
   onNotice: (message: string) => void;
   onBrowseResale: () => void;
@@ -816,13 +862,15 @@ function EventScreen({
           </div>
         </section>
 
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
+        <div className={`mt-2.5 grid gap-2 ${party === "buyer" ? "grid-cols-1" : "grid-cols-2"}`}>
+          {party !== "buyer" && (
           <button className="event-cta event-cta--ghost" onClick={onRegister}>
             <strong>Register Your Ticket (Up to 3)</strong>
             <small>
               {heldCount} / {MAX_TICKETS_PER_CONCERT} held · scan external QR
             </small>
           </button>
+          )}
           <button className="event-cta" onClick={onBrowseResale}>
             <strong>
               Browse Verified Resale <ArrowIcon />
@@ -830,9 +878,11 @@ function EventScreen({
             <small>Face-bound · +HK${BUYER_HANDLING_FEE} handling</small>
           </button>
         </div>
+        {party !== "buyer" && (
         <button className="event-sell-link" onClick={onSellResale}>
           Already registered? Sell or transfer · seller fee HK${SELLER_FEE} <ArrowIcon />
         </button>
+        )}
 
         <section className="similar-section">
           <div className="section-heading">
@@ -3348,12 +3398,14 @@ type WalletStatus = "Active" | "Listed" | "Transferred";
 
 function CoverScreen({
   onSignIn,
+  onAdmin,
   onEnterDemo,
   demoBusy,
   demoError,
 }: {
   onSignIn: () => void;
-  onEnterDemo: (party: AccountRole) => void;
+  onAdmin: () => void;
+  onEnterDemo: (party: DemoParty) => void;
   demoBusy?: boolean;
   demoError?: string;
 }) {
@@ -3410,10 +3462,13 @@ function CoverScreen({
             <button className="cover-signin" onClick={onSignIn}>
               <span>YOUR ACCOUNT</span>
               <strong>Sign in or create an account</strong>
-              <p>Register, buy, and resell on your own user. Not the shared demo parties.</p>
+              <p>A seller or buyer account stays on its own pages. You cannot change role after sign-up.</p>
               <i>
                 Sign in <ArrowIcon />
               </i>
+            </button>
+            <button className="cover-admin" onClick={onAdmin}>
+              Admin sign-in
             </button>
           </div>
         </div>
@@ -6088,7 +6143,8 @@ type Screen =
   | "liveBind"
   | "account"
   | "transfers"
-  | "gateHistory";
+  | "gateHistory"
+  | "admin";
 
 const PUBLIC_SCREENS: Screen[] = ["cover", "auth", "handover"];
 
@@ -6106,7 +6162,26 @@ const FIGMA_WALKTHROUGH: Screen[] = [
 ];
 
 function screensFor(role?: AccountRole): Screen[] {
+  if (role === "admin") return ["admin", "account"];
   if (role === "gate_staff") return ["liveGate", "gateHistory", "account"];
+  if (role === "buyer") {
+    return [
+      "arrival",
+      "event",
+      "benefits",
+      "credit",
+      "volunteer",
+      "attendPoap",
+      "wallet",
+      "pass",
+      "transfers",
+      "liveHandover",
+      "account",
+      "resale",
+      "detail",
+      "pay",
+    ];
+  }
   return [
     ...FIGMA_WALKTHROUGH,
     "register",
@@ -6122,8 +6197,12 @@ function screensFor(role?: AccountRole): Screen[] {
     "account",
     "resale",
     "detail",
-    "pay",
   ];
+}
+
+function readKioskToken() {
+  const match = window.location.pathname.match(/^\/kiosk\/([^/]+)/i);
+  return match?.[1] ? decodeURIComponent(match[1]) : "";
 }
 
 type HandoverContext = {
@@ -6288,6 +6367,10 @@ export default function App() {
   const [settleBusy, setSettleBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoError, setDemoError] = useState("");
+  const [kioskToken] = useState(() => readKioskToken());
+  const [kioskSession, setKioskSession] = useState<KioskSession | null>(null);
+  const [kioskReady, setKioskReady] = useState(!readKioskToken());
+  const [kioskError, setKioskError] = useState("");
   const [gateScans, setGateScans] = useState<GateScanRow[]>([]);
   const [notice, setNotice] = useState("");
   const noticeTimer = useRef<number | undefined>(undefined);
@@ -6332,6 +6415,28 @@ export default function App() {
       setLoadingLive(false);
     }
   }
+
+  useEffect(() => {
+    if (!kioskToken) return;
+    let mounted = true;
+    api
+      .resolveKiosk(kioskToken)
+      .then((session) => {
+        if (!mounted) return;
+        setKioskSession(session);
+        setKioskError("");
+      })
+      .catch((caught) => {
+        if (!mounted) return;
+        setKioskError(caught instanceof Error ? caught.message : "This kiosk link is not valid");
+      })
+      .finally(() => {
+        if (mounted) setKioskReady(true);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [kioskToken]);
 
   useEffect(() => {
     if (!supabaseConfigured) {
@@ -6503,7 +6608,7 @@ export default function App() {
     return true;
   }
 
-  async function continueDemo(party: AccountRole) {
+  async function continueDemo(party: DemoParty) {
     if (demoBusy) return;
     setDemoBusy(true);
     setDemoError("");
@@ -6589,6 +6694,41 @@ export default function App() {
     );
   }
 
+  if (kioskToken) {
+    if (!kioskReady) {
+      return (
+        <div className="app-shell">
+          <LoadingBlock label="Opening venue kiosk…" />
+        </div>
+      );
+    }
+    if (kioskError || !kioskSession) {
+      return (
+        <div className="app-shell">
+          <div className="screen register-screen">
+            <main className="px-4 pt-8">
+              <StatusBanner tone="error">{kioskError || "This kiosk link is not valid"}</StatusBanner>
+            </main>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="app-shell">
+        <LiveGateScreen
+          userId={session?.user.id ?? "kiosk"}
+          isDemo={false}
+          eventName={kioskSession.event_name}
+          presetQr={gateQr}
+          kioskToken={kioskToken}
+          onBack={() => undefined}
+          onHome={() => undefined}
+          onChecked={() => undefined}
+        />
+      </div>
+    );
+  }
+
   if (!authReady) {
     return (
       <div className="app-shell">
@@ -6599,6 +6739,13 @@ export default function App() {
 
   return (
     <div className="app-shell">
+        {profile?.is_demo && (role === "seller" || role === "buyer" || role === "gate_staff") && (
+          <DemoSwitcher
+            current={role}
+            busy={demoBusy}
+            onSwitch={(party) => void continueDemo(party)}
+          />
+        )}
         {signedIn && !profile ? (
           loadError ? (
             <div className="screen register-screen">
@@ -6620,6 +6767,10 @@ export default function App() {
               setAuthReturn("cover");
               setScreen("auth");
             }}
+            onAdmin={() => {
+              setAuthReturn("admin");
+              setScreen("auth");
+            }}
             onEnterDemo={(party) => void continueDemo(party)}
             demoBusy={demoBusy}
             demoError={demoError}
@@ -6628,9 +6779,9 @@ export default function App() {
         {screen === "auth" && (
           <AuthScreen
             onBack={() => setScreen("cover")}
-            onSignedIn={() => {
+            onSignedIn={(nextRole) => {
               showNotice("Signed in");
-              setScreen(authReturn === "cover" ? "arrival" : authReturn);
+              setScreen(authReturn === "cover" || authReturn === "admin" ? homeFor(nextRole) : authReturn);
             }}
           />
         )}
@@ -6681,10 +6832,14 @@ export default function App() {
         {screen === "gateHistory" && (
           <GateHistoryScreen scans={gateScans} onBack={goHome} onHome={goHome} />
         )}
+        {screen === "admin" && role === "admin" && (
+          <AdminConsole onAccount={() => setScreen("account")} onHome={goHome} />
+        )}
         {screen === "arrival" && (
           <ArrivalScreen
             fanClubLevel={fanClubLevel}
             signedIn={signedIn}
+            party={role === "buyer" ? "buyer" : "seller"}
             onSearch={openEvent}
             onSignIn={() => {
               if (signedIn) setScreen("account");
@@ -6698,6 +6853,10 @@ export default function App() {
               setResaleFilter(null);
               setScreen("ownedResale");
             }}
+            onBrowse={() => {
+              if (!requireAuth("resale")) return;
+              setScreen("resale");
+            }}
             onMyTicket={() => {
               if (!requireAuth("wallet")) return;
               setScreen("wallet");
@@ -6710,6 +6869,7 @@ export default function App() {
           <EventScreen
             event={activeEvent}
             heldCount={heldFor(activeEvent.name)}
+            party={role === "buyer" ? "buyer" : "seller"}
             onBack={() => setScreen("arrival")}
             onNotice={showNotice}
             onProfile={() => {
@@ -6735,6 +6895,7 @@ export default function App() {
         {screen === "register" && session && (
           <LiveRegisterScreen
             userId={session.user.id}
+            isDemo={Boolean(profile?.is_demo)}
             events={liveEvents}
             initialEventName={registerEventName}
             onBack={() => setScreen(registerReturn)}
@@ -6858,6 +7019,7 @@ export default function App() {
         {screen === "liveHandover" && selectedLiveTransfer && selectedLiveTicket && session && (
           <LiveHandoverScreen
             userId={session.user.id}
+            isDemo={Boolean(profile?.is_demo)}
             transfer={selectedLiveTransfer}
             ticket={selectedLiveTicket}
             role={handoverRole}
@@ -6878,6 +7040,7 @@ export default function App() {
         {screen === "liveBind" && selectedLiveTicket && session && (
           <LiveFaceBindScreen
             userId={session.user.id}
+            isDemo={Boolean(profile?.is_demo)}
             ticket={selectedLiveTicket}
             onBack={() => setScreen("wallet")}
             onHome={goHome}
@@ -7021,7 +7184,7 @@ export default function App() {
           <WalletScreen
             passes={passes}
             tab={walletTab}
-            audience="seller"
+            audience={role === "buyer" ? "buyer" : "seller"}
             onTab={setWalletTab}
             onBack={goHome}
             onHome={goHome}
@@ -7065,7 +7228,7 @@ export default function App() {
           <PassDetailScreen
             key={`${screen}-${selectedWalletPass.id}`}
             pass={selectedWalletPass}
-            audience="seller"
+            audience={role === "buyer" ? "buyer" : "seller"}
             startWithVerification={screen === "resaleVerify"}
             onBack={() => setScreen(screen === "resaleVerify" ? "ownedResale" : "wallet")}
             onHome={goHome}
@@ -7098,6 +7261,7 @@ export default function App() {
         {screen === "liveGate" && session && (
           <LiveGateScreen
             userId={session.user.id}
+            isDemo={Boolean(profile?.is_demo)}
             presetQr={gateQr}
             onBack={() => setScreen("gateHistory")}
             onHome={goHome}

@@ -1,12 +1,18 @@
-import { supabase } from "./supabase";
+import { supabase, supabasePublishableKey, supabaseUrl } from "./supabase";
 import type {
   AccountRole,
+  AdminUserRow,
   CaptureKind,
+  DemoParty,
   EventRow,
+  FaceReviewRow,
   GateCheckResult,
   GateScanRow,
+  KioskLinkRow,
+  KioskSession,
   ListingRow,
   PaymentRow,
+  PaymentStatus,
   ProfileRow,
   TicketRow,
   TicketType,
@@ -48,7 +54,7 @@ function one<T>(value: T | T[] | null | undefined): T | null {
 export async function loadProfile(userId: string) {
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, display_name, face_enrolled, role, is_demo")
+    .select("id, display_name, face_enrolled, role, is_demo, deactivated_at")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw new Error(asError(error, "Could not load profile"));
@@ -171,13 +177,16 @@ export async function bindFace(input: {
   consent: boolean;
   captureKind: CaptureKind;
   derivedReference: string;
+  embedding?: number[];
 }) {
-  const { data, error } = await supabase.rpc("gp_bind_face", {
+  const payload: Record<string, unknown> = {
     p_ticket_id: input.ticketId,
     p_consent: input.consent,
     p_capture_kind: input.captureKind,
     p_derived_reference: input.derivedReference,
-  });
+  };
+  if (input.embedding) payload.p_embedding = input.embedding;
+  const { data, error } = await supabase.rpc("gp_bind_face", payload);
   if (error) throw new Error(asError(error, "Could not bind a face"));
   return data as TicketRow;
 }
@@ -204,15 +213,36 @@ export async function transferFaceCheck(input: {
   consent: boolean;
   captureKind: CaptureKind;
   derivedReference: string;
+  embedding?: number[];
 }) {
-  const { data, error } = await supabase.rpc("gp_transfer_face_check", {
+  const payload: Record<string, unknown> = {
     p_transfer_id: input.transferId,
     p_consent: input.consent,
     p_capture_kind: input.captureKind,
     p_derived_reference: input.derivedReference,
-  });
+  };
+  if (input.embedding) payload.p_embedding = input.embedding;
+  const { data, error } = await supabase.rpc("gp_transfer_face_check", payload);
   if (error) throw new Error(asError(error, "Face check failed"));
   return data as { role: "seller" | "buyer"; transfer: TransferRow };
+}
+
+export async function createFaceReview(input: {
+  ticketId?: string | null;
+  eventId?: string | null;
+  captureKind: CaptureKind;
+  outcome: "pass" | "fail";
+  purpose: string;
+}) {
+  const { data, error } = await supabase.rpc("gp_create_face_review", {
+    p_ticket_id: input.ticketId ?? null,
+    p_event_id: input.eventId ?? null,
+    p_capture_kind: input.captureKind,
+    p_outcome: input.outcome,
+    p_purpose: input.purpose,
+  });
+  if (error) throw new Error(asError(error, "Could not start a review record"));
+  return data as { id: string; r2_prefix: string };
 }
 
 export async function expireTransfer(transferId: string) {
@@ -236,15 +266,26 @@ export async function gateCheck(input: {
   consent: boolean;
   captureKind: CaptureKind;
   derivedReference: string;
+  kioskToken?: string;
+  embedding?: number[];
 }) {
-  const { data, error } = await supabase.rpc("gp_gate_check", {
+  const payload: Record<string, unknown> = {
     p_qr_payload: input.qrPayload,
     p_consent: input.consent,
     p_capture_kind: input.captureKind,
     p_derived_reference: input.derivedReference,
-  });
+    p_kiosk_token: input.kioskToken ?? null,
+  };
+  if (input.embedding) payload.p_embedding = input.embedding;
+  const { data, error } = await supabase.rpc("gp_gate_check", payload);
   if (error) throw new Error(asError(error, "Gate check failed"));
   return data as GateCheckResult;
+}
+
+export async function resolveKiosk(token: string) {
+  const { data, error } = await supabase.rpc("gp_resolve_kiosk", { p_token: token });
+  if (error) throw new Error(asError(error, "This kiosk link is not valid"));
+  return data as KioskSession;
 }
 
 export async function simulate24hAfterShow(ticketId: string) {
@@ -273,6 +314,9 @@ export async function signUp(
   displayName: string,
   role: AccountRole,
 ) {
+  if (role !== "seller" && role !== "buyer") {
+    throw new Error("Choose seller or buyer. Admin is login-only.");
+  }
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
@@ -282,7 +326,7 @@ export async function signUp(
   return data;
 }
 
-export async function enterDemo(party: AccountRole) {
+export async function enterDemo(party: DemoParty) {
   const { data, error } = await supabase.functions.invoke("demo-session", {
     body: { party },
   });
@@ -338,4 +382,153 @@ export async function signIn(email: string, password: string) {
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) throw new Error(asError(error, "Could not sign out"));
+}
+
+export async function adminUpsertEvent(input: {
+  id?: string | null;
+  name: string;
+  venue: string;
+  location: string;
+  startsAt: string;
+  photoUrl: string;
+  primaryPlatform: string;
+  backupFaceEntry: boolean;
+  faceValueHkd: number;
+}) {
+  const { data, error } = await supabase.rpc("gp_admin_upsert_event", {
+    p_id: input.id ?? null,
+    p_name: input.name,
+    p_venue: input.venue,
+    p_location: input.location,
+    p_starts_at: input.startsAt,
+    p_photo_url: input.photoUrl,
+    p_primary_platform: input.primaryPlatform,
+    p_backup_face_entry: input.backupFaceEntry,
+    p_face_value_hkd: input.faceValueHkd,
+  });
+  if (error) throw new Error(asError(error, "Could not save this event"));
+  return data as EventRow;
+}
+
+export async function adminMintKiosk(eventId: string, label = "") {
+  const { data, error } = await supabase.rpc("gp_admin_mint_kiosk", {
+    p_event_id: eventId,
+    p_label: label,
+  });
+  if (error) throw new Error(asError(error, "Could not mint a kiosk link"));
+  return data as { id: string; event_id: string; label: string; token: string; created_at: string };
+}
+
+export async function adminRevokeKiosk(id: string) {
+  const { error } = await supabase.rpc("gp_admin_revoke_kiosk", { p_id: id });
+  if (error) throw new Error(asError(error, "Could not revoke this kiosk link"));
+}
+
+export async function adminListKioskLinks() {
+  const { data, error } = await supabase.rpc("gp_admin_list_kiosk_links");
+  if (error) throw new Error(asError(error, "Could not load kiosk links"));
+  return (data ?? []) as KioskLinkRow[];
+}
+
+export async function adminListUsers() {
+  const { data, error } = await supabase.rpc("gp_admin_list_users");
+  if (error) throw new Error(asError(error, "Could not load users"));
+  return (data ?? []) as AdminUserRow[];
+}
+
+export async function adminSetUserActive(userId: string, active: boolean) {
+  const { error } = await supabase.rpc("gp_admin_set_user_active", {
+    p_user_id: userId,
+    p_active: active,
+  });
+  if (error) throw new Error(asError(error, "Could not update this user"));
+}
+
+export async function adminListTickets() {
+  const { data, error } = await supabase.rpc("gp_admin_list_tickets");
+  if (error) throw new Error(asError(error, "Could not load tickets"));
+  return (data ?? []) as TicketRow[];
+}
+
+export async function adminRevokeTicket(ticketId: string) {
+  const { error } = await supabase.rpc("gp_admin_revoke_ticket", { p_ticket_id: ticketId });
+  if (error) throw new Error(asError(error, "Could not revoke this ticket"));
+}
+
+export async function adminListListings() {
+  const { data, error } = await supabase.rpc("gp_admin_list_listings");
+  if (error) throw new Error(asError(error, "Could not load listings"));
+  return (data ?? []) as ListingRow[];
+}
+
+export async function adminCancelListing(listingId: string) {
+  const { error } = await supabase.rpc("gp_admin_cancel_listing", { p_listing_id: listingId });
+  if (error) throw new Error(asError(error, "Could not cancel this listing"));
+}
+
+export async function adminListPayments() {
+  const { data, error } = await supabase.rpc("gp_admin_list_payments");
+  if (error) throw new Error(asError(error, "Could not load payments"));
+  return (data ?? []) as PaymentRow[];
+}
+
+export async function adminSetPayment(paymentId: string, status: PaymentStatus) {
+  const { error } = await supabase.rpc("gp_admin_set_payment", {
+    p_payment_id: paymentId,
+    p_status: status,
+  });
+  if (error) throw new Error(asError(error, "Could not update this payment"));
+}
+
+export async function adminListScans() {
+  const { data, error } = await supabase.rpc("gp_admin_list_scans");
+  if (error) throw new Error(asError(error, "Could not load gate scans"));
+  return (data ?? []) as GateScanRow[];
+}
+
+export async function adminListReviews() {
+  const { data, error } = await supabase.rpc("gp_admin_list_reviews");
+  if (error) throw new Error(asError(error, "Could not load review snapshots"));
+  return (data ?? []) as FaceReviewRow[];
+}
+
+export async function reviewUpload(input: {
+  reviewId: string;
+  slot: "start" | "flash" | "result";
+  blob: Blob;
+}) {
+  if (!supabaseUrl || !supabasePublishableKey) {
+    throw new Error("Could not upload review stills");
+  }
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token || supabasePublishableKey;
+  const response = await fetch(`${supabaseUrl}/functions/v1/review-upload`, {
+    method: "POST",
+    headers: {
+      apikey: supabasePublishableKey,
+      authorization: `Bearer ${token}`,
+      "content-type": input.blob.type || "image/jpeg",
+      "x-review-id": input.reviewId,
+      "x-review-slot": input.slot,
+    },
+    body: input.blob,
+  });
+  const payload = (await response.json().catch(() => ({}))) as { key?: string; error?: string };
+  if (!response.ok || payload.error) {
+    throw new Error(payload.error || "Could not upload review stills");
+  }
+  return payload as { key: string };
+}
+
+export async function reviewUrl(reviewId: string, slot: "start" | "flash" | "result") {
+  const { data, error } = await supabase.functions.invoke("review-url", {
+    body: { review_id: reviewId, slot },
+  });
+  if (error) {
+    const fromBody = await functionErrorMessage(error);
+    throw new Error(fromBody || asError(error, "Could not open this still"));
+  }
+  const payload = data as { url?: string; error?: string };
+  if (payload?.error || !payload?.url) throw new Error(payload?.error || "Could not open this still");
+  return payload.url;
 }
