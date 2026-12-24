@@ -9,8 +9,8 @@ This is a local prototype. It is not a primary ticket shop, not connected to Cit
 1. Create (or open) a [Supabase](https://supabase.com) project. The app already expects keys in `.env.local`.
 2. Run **both** SQL migrations in the Supabase SQL editor, in order.
 3. Deploy the `demo-session` Edge Function (required for Continue as demo).
-4. Turn **off** “Confirm email” under Authentication → Providers → Email, so tester accounts can sign in immediately.
-5. Create three **normal** accounts in the app (or in Authentication → Users), one per role. Passwords are **not** stored in this repo.
+4. Turn **off** Confirm email: Authentication → Sign In / Providers → Email. That is only so **Sign in** testers can log in without a mailbox. Do **not** Add user for the shared demo.
+5. Create three **normal** accounts in the app (Sign in card), one per role. Passwords are **not** stored in this repo. Do not create `demo-seller@` / `demo-buyer@` / `demo-gate@` in Authentication → Users.
 
 Suggested normal tester emails (choose your own passwords and keep them somewhere safe):
 

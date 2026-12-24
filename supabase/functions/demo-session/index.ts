@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -6,10 +6,12 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const DEMO_EMAIL: Record<string, string> = {
-  seller: "demo-seller@gatepass.demo",
-  buyer: "demo-buyer@gatepass.demo",
-  gate_staff: "demo-gate@gatepass.demo",
+type Party = "seller" | "buyer" | "gate_staff";
+
+const DEMO: Record<Party, { email: string; name: string }> = {
+  seller: { email: "demo-seller@gatepass.demo", name: "Demo seller" },
+  buyer: { email: "demo-buyer@gatepass.demo", name: "Demo buyer" },
+  gate_staff: { email: "demo-gate@gatepass.demo", name: "Demo gate staff" },
 };
 
 Deno.serve(async (req) => {
@@ -19,9 +21,9 @@ Deno.serve(async (req) => {
 
   try {
     const body = (await req.json().catch(() => ({}))) as { party?: string };
-    const party = body.party ?? "seller";
-    const email = DEMO_EMAIL[party];
-    if (!email) {
+    const party = (body.party ?? "seller") as Party;
+    const spec = DEMO[party];
+    if (!spec) {
       return json({ error: "Unknown demo party" }, 400);
     }
 
@@ -35,9 +37,16 @@ Deno.serve(async (req) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
+    for (const [role, partySpec] of Object.entries(DEMO) as [Party, (typeof DEMO)[Party]][]) {
+      await ensureDemoUser(admin, role, partySpec);
+    }
+    const user = await findUserByEmail(admin, spec.email);
+    if (!user) {
+      return json({ error: "Could not prepare the shared demo" }, 500);
+    }
     const { data, error } = await admin.auth.admin.generateLink({
       type: "magiclink",
-      email,
+      email: spec.email,
     });
     const hashedToken = data?.properties?.hashed_token;
     const emailOtp = data?.properties?.email_otp;
@@ -54,7 +63,7 @@ Deno.serve(async (req) => {
       verifyError = hashed.error?.message;
     }
     if (!session && emailOtp) {
-      const otp = await admin.auth.verifyOtp({ type: "magiclink", email, token: emailOtp });
+      const otp = await admin.auth.verifyOtp({ type: "magiclink", email: spec.email, token: emailOtp });
       session = otp.data.session ?? null;
       verifyError = otp.error?.message ?? verifyError;
     }
@@ -66,13 +75,61 @@ Deno.serve(async (req) => {
       access_token: session.access_token,
       refresh_token: session.refresh_token,
       party,
-      email,
+      email: spec.email,
+      user_id: user.id,
     });
   } catch (caught) {
     const message = caught instanceof Error ? caught.message : "Demo session failed";
     return json({ error: message }, 500);
   }
 });
+
+async function ensureDemoUser(
+  admin: SupabaseClient,
+  role: Party,
+  spec: { email: string; name: string },
+) {
+  const meta = { display_name: spec.name, role, is_demo: true };
+  const existing = await findUserByEmail(admin, spec.email);
+  const result = existing
+    ? await admin.auth.admin.updateUserById(existing.id, {
+        email_confirm: true,
+        user_metadata: meta,
+      })
+    : await admin.auth.admin.createUser({
+        email: spec.email,
+        email_confirm: true,
+        user_metadata: meta,
+      });
+  if (result.error || !result.data.user) {
+    throw new Error(result.error?.message ?? `Could not prepare ${spec.email}`);
+  }
+
+  const user = result.data.user;
+  const { error } = await admin.from("profiles").upsert(
+    {
+      id: user.id,
+      display_name: spec.name,
+      role,
+      is_demo: true,
+    },
+    { onConflict: "id" },
+  );
+  if (error) throw new Error(error.message);
+  return user;
+}
+
+async function findUserByEmail(admin: SupabaseClient, email: string) {
+  const target = email.toLowerCase();
+  for (let page = 1; page <= 5; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw new Error(error.message);
+    const found = data.users.find((user) => user.email?.toLowerCase() === target);
+    if (found) return found;
+    if (data.users.length < 200) return null;
+  }
+  return null;
+}
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
